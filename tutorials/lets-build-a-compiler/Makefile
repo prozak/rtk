@@ -1,8 +1,7 @@
 # Builds the milestone-0 calculator against the RTK checkout two levels up.
 # All Haskell tooling (rtk, alex, happy, and ghc with RTK's package set)
-# is taken from the parent project via `cabal exec`, so build RTK first:
-#
-#     cd ../.. && cabal build
+# is taken from the parent project via `cabal exec`.
+# The shared generation rules build RTK before running it.
 #
 # Targets:
 #     make build   - generate the front end from calc.pg and build test-qq
@@ -19,11 +18,11 @@ GENERATED := $(GEN)/CalcLexer.hs $(GEN)/CalcParser.hs $(GEN)/CalcQQ.hs
 
 all: build
 
+include $(ROOT)/rtk.mk
+
 build: test-qq
 
-$(GEN)/CalcLexer.x $(GEN)/CalcParser.y $(GEN)/CalcQQ.hs &: calc.pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/calc.pg $(HERE)/$(GEN)
+$(call rtk-outputs,Calc): calc.pg
 
 $(GEN)/%.hs: $(GEN)/%.x
 	cd $(ROOT) && cabal exec alex -- -g $(HERE)/$< -o $(HERE)/$@

@@ -1,8 +1,7 @@
 # Builds the PL/0 validator against the RTK checkout two levels up.
 # All Haskell tooling (rtk, alex, happy, and ghc with RTK's package set)
-# is taken from the parent project via `cabal exec`, so build RTK first:
-#
-#     cd ../.. && cabal build
+# is taken from the parent project via `cabal exec`.
+# The shared generation rules build RTK before running it.
 #
 # Targets:
 #     make build   - generate front end from pl0.pg and build pl0 + test-qq
@@ -19,11 +18,11 @@ GENERATED := $(GEN)/Pl0Lexer.hs $(GEN)/Pl0Parser.hs $(GEN)/Pl0QQ.hs
 
 all: build
 
+include $(ROOT)/rtk.mk
+
 build: pl0 test-qq
 
-$(GEN)/Pl0Lexer.x $(GEN)/Pl0Parser.y $(GEN)/Pl0QQ.hs &: pl0.pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/pl0.pg $(HERE)/$(GEN)
+$(call rtk-outputs,Pl0): pl0.pg
 
 $(GEN)/%.hs: $(GEN)/%.x
 	cd $(ROOT) && cabal exec alex -- -g $(HERE)/$< -o $(HERE)/$@

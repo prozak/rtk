@@ -114,7 +114,7 @@ jobs:
     # hash every input that influences what RTK generates: all sources the
     # rtk binary is built from (root *.hs/*.x/*.y, src/, and the compiled-in
     # test/golden/grammar snapshot - including the generators
-    # GenX/GenY/GenQ/GenAST), the cabal file, the grammars, the makefile, and
+    # GenX/GenY/GenQ/GenAST), the cabal file, the grammars, both makefiles, and
     # this workflow (GHC/tool versions). Suffixed with the job id: core and
     # corpus build different test-out contents, and an exactly-hit key is
     # never re-saved, so a shared key would forever serve whichever job's
@@ -127,7 +127,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: test-out
-        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', '.github/workflows/ci.yml') }}
+        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml') }}
 
     - name: Update timestamps on cached test outputs
       run: |
@@ -204,6 +204,7 @@ jobs:
         # annotations (the synthesized cover rule, issue #14).
         run_test "Issue 14 QQ Tests" "make test-i14-qq"
         run_test "P QQ Pattern Matching Tests" "make test-p"
+        run_test "Incremental generation" "bash test-generation.sh"
         # Pretty-printer round-trip (task 9): generate the opt-in printers,
         # compile them, and assert parse (print ast) == ast over a corpus.
         run_test "PP Round-Trip Tests" "make test-pp"
@@ -318,7 +319,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: test-out
-        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', '.github/workflows/ci.yml') }}
+        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml') }}
 
     - name: Update timestamps on cached test outputs
       run: |

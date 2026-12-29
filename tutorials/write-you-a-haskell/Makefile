@@ -1,9 +1,7 @@
 # Builds the Write You a Haskell interpreters against the RTK checkout two
 # levels up. All Haskell tooling (rtk, alex, happy, and ghc with RTK's
-# package set) is taken from the parent project via `cabal exec`, so build
-# RTK first:
-#
-#     cd ../.. && cabal build
+# package set) is taken from the parent project via `cabal exec`.
+# The shared generation rules build RTK before running it.
 #
 # Targets:
 #     make build       - generate all four front ends and build the binaries
@@ -22,6 +20,8 @@ LANGS := lc stlc poly proto
 
 all: build
 
+include $(ROOT)/rtk.mk
+
 build: $(LANGS)
 
 test: build
@@ -34,9 +34,7 @@ test: build
 # compile the driver against it. $(1) = grammar/driver/binary name,
 # $(2) = capitalized name used in the generated module names.
 define lang-rules
-$(GEN)/$(2)Lexer.x $(GEN)/$(2)Parser.y $(GEN)/$(2)QQ.hs &: $(1).pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/$(1).pg $(HERE)/$(GEN)
+$(call rtk-outputs,$(2)): $(1).pg
 
 $(1): $(1)-main.hs $(GEN)/$(2)Lexer.hs $(GEN)/$(2)Parser.hs $(GEN)/$(2)QQ.hs
 	cd $(ROOT) && cabal exec -- ghc --make $(HERE)/$(1)-main.hs -i$(HERE)/$(GEN) -outputdir $(HERE)/build/$(1) -o $(HERE)/$(1)

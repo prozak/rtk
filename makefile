@@ -1,4 +1,4 @@
-.PHONY: clean help test test-unit test-golden accept-golden test-compile-goldens release-check test-pp tutorials test-wyah-tutorial test-lex-java accept-lex-java test-all-java test-i14-qq test-java-rewrite test-debug test-debug-all test-debug-options test-suite-commons-lang test-suite-commons-lang-tests test-suite-commons-lang-all test-lex-commons-lang test-lex-commons-lang-tests test-lex-commons-lang-all test-parse-commons-lang test-parse-commons-lang-tests test-parse-commons-lang-all analyze-failures test-suite $(GRAMMAR_TARGETS)
+.PHONY: clean help test test-unit test-golden accept-golden test-compile-goldens release-check test-pp tutorials test-wyah-tutorial test-lex-java accept-lex-java test-all-java test-java-qq test-i14-qq test-java-rewrite test-debug test-debug-all test-debug-options test-suite-commons-lang test-suite-commons-lang-tests test-suite-commons-lang-all test-lex-commons-lang test-lex-commons-lang-tests test-lex-commons-lang-all test-parse-commons-lang test-parse-commons-lang-tests test-parse-commons-lang-all analyze-failures test-suite
 
 # ============================================================================
 # Configuration
@@ -36,20 +36,19 @@ CP=cp
 RM=rm
 RM_OPT=-rf
 MKDIR_P=mkdir -p
-# Find the binary dynamically to support multiple platforms
-BIN_PATH=$(shell find dist-newstyle -name rtk -type f -path '*/build/rtk/rtk' 2>/dev/null | head -n 1)
 RTK_EXEC=cabal exec rtk --
 
 # ============================================================================
 # Build targets
 # ============================================================================
 
-SOURCES=$(wildcard *.hs *.x *.y app/*.hs)
-build:
-	cabal build
+ROOT := .
+HERE := .
+GEN := test-out
+include rtk.mk
 
-$(BIN_PATH): $(SOURCES)
-	cabal build
+.PHONY: build
+build: build-rtk
 
 # ============================================================================
 # Clean and test targets
@@ -130,9 +129,6 @@ release-check: | test-out
 	@echo "  sdist: $$(ls test-out/release-check/rtk-*.tar.gz)"
 	@echo "  docs:  $$(ls test-out/release-check/rtk-*/dist-newstyle/rtk-*-docs.tar.gz)"
 
-test-out:
-	$(MKDIR_P) test-out
-
 # ============================================================================
 # Grammar generation rules
 # ============================================================================
@@ -140,10 +136,9 @@ test-out:
 # Function to capitalize first letter and handle hyphenated names (e.g., java-simple → JavaSimple)
 capitalize = $(shell echo $(1) | awk -F'-' '{for(i=1;i<=NF;i++) $$i=toupper(substr($$i,1,1)) substr($$i,2); print}' OFS='')
 
-# Generic rule to generate lexer and parser from grammar files
+# Associate each grammar with the three outputs generated together in rtk.mk.
 define make-grammar-rule
-test-out/$(call capitalize,$(1))Lexer.x test-out/$(call capitalize,$(1))Parser.y : test-grammars/$(1).pg | build test-out
-	$(RTK_EXEC) test-grammars/$(1).pg test-out
+$(call rtk-outputs,$(call capitalize,$(1))): test-grammars/$(1).pg
 endef
 
 # Generate rules for each grammar
@@ -165,7 +160,8 @@ test-out/%-main.hs: test-grammars/%-main.hs | test-out
 
 # Generic test rule - requires main file and test data to be defined
 define make-test-rule
-test-$(1): build test-out/$(2)Lexer.hs test-out/$(2)Parser.hs test-out/$(1)-main.hs | test-out
+.PHONY: test-$(1)
+test-$(1): build test-out/$(2)Lexer.hs test-out/$(2)Parser.hs test-out/$(2)QQ.hs test-out/$(1)-main.hs | test-out
 	cabal exec -- ghc --make -itest-out test-out/$(1)-main.hs -o test-out/$(1)-main
 	test-out/$(1)-main $(3)
 endef
@@ -173,6 +169,7 @@ endef
 # Test rule for tests that share a main runner
 # Parameters: test-name, shared-main-name, lexer-prefix, test-file
 define make-shared-test-rule
+.PHONY: test-$(1)
 test-$(1): build test-out/$(3)Lexer.hs test-out/$(3)Parser.hs test-out/$(2)-main.hs test-out/$(2)-main | test-out
 	test-out/$(2)-main $(4)
 endef
@@ -251,6 +248,7 @@ test-all-java: test-java test-java-simple test-java-minimal test-java-field test
 	@echo "=== All Java tests completed successfully! ==="
 
 # Special cases that don't follow the pattern
+.PHONY: test-t1
 test-t1: build | test-out
 	$(RTK_EXEC) test-grammars/t1.pg test-out
 
@@ -270,7 +268,7 @@ tutorials:
 	$(MAKE) -C tutorials/lisp-interpreter test
 
 # Java quasi-quotation tests (separate from regular java-main parser driver)
-test-java-qq: build test-out/JavaLexer.hs test-out/JavaParser.hs | test-out
+test-java-qq: build test-out/JavaLexer.hs test-out/JavaParser.hs test-out/JavaQQ.hs | test-out
 	$(CP) test-grammars/java-qq-test.hs test-out
 	cabal exec -- ghc --make -itest-out test-out/java-qq-test.hs -o test-out/java-qq-test
 	test-out/java-qq-test
@@ -305,7 +303,7 @@ test-pp: build | test-out
 # The user-facing rewrite recipe (task 8d): QQ patterns as match arms of an
 # ordinary function, applied everywhere with SYB - see "Rewriting parsed
 # Java" in docs/java-quasi-quotation-tests.md, which this test exercises.
-test-java-rewrite: build test-out/JavaLexer.hs test-out/JavaParser.hs | test-out
+test-java-rewrite: build test-out/JavaLexer.hs test-out/JavaParser.hs test-out/JavaQQ.hs | test-out
 	$(CP) test-grammars/java-rewrite-test.hs test-out
 	cabal exec -- ghc --make -itest-out test-out/java-rewrite-test.hs -o test-out/java-rewrite-test
 	test-out/java-rewrite-test
@@ -314,7 +312,7 @@ test-java-rewrite: build test-out/JavaLexer.hs test-out/JavaParser.hs | test-out
 # and 'Label' exist only through rule annotations; the synthesized cover
 # rules give them top-level quoters and $Type:var splices like any
 # hand-written type-named rule.
-test-i14-qq: build test-out/I14Lexer.hs test-out/I14Parser.hs | test-out
+test-i14-qq: build test-out/I14Lexer.hs test-out/I14Parser.hs test-out/I14QQ.hs | test-out
 	$(CP) test-grammars/i14-qq-test.hs test-out
 	cabal exec -- ghc --make -itest-out test-out/i14-qq-test.hs -o test-out/i14-qq-test
 	test-out/i14-qq-test

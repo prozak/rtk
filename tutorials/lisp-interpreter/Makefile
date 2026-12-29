@@ -1,9 +1,7 @@
 # Builds the lis.py-port Scheme interpreter against the RTK checkout two
 # levels up. All Haskell tooling (rtk, alex, happy, and ghc with RTK's
-# package set) is taken from the parent project via `cabal exec`, so build
-# RTK first:
-#
-#     cd ../.. && cabal build
+# package set) is taken from the parent project via `cabal exec`.
+# The shared generation rules build RTK before running it.
 #
 # Targets:
 #     make build   - generate the front end from scheme.pg and build lis
@@ -21,11 +19,11 @@ GENERATED := $(GEN)/SchemeLexer.hs $(GEN)/SchemeParser.hs $(GEN)/SchemeQQ.hs
 
 all: build
 
+include $(ROOT)/rtk.mk
+
 build: lis
 
-$(GEN)/SchemeLexer.x $(GEN)/SchemeParser.y $(GEN)/SchemeQQ.hs &: scheme.pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/scheme.pg $(HERE)/$(GEN)
+$(call rtk-outputs,Scheme): scheme.pg
 
 $(GEN)/%.hs: $(GEN)/%.x
 	cd $(ROOT) && cabal exec alex -- -g $(HERE)/$< -o $(HERE)/$@

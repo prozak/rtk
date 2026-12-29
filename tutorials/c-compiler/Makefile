@@ -1,8 +1,7 @@
 # Builds the stage-1 C compiler against the RTK checkout two levels up.
 # All Haskell tooling (rtk, alex, happy, and ghc with RTK's package set)
-# is taken from the parent project via `cabal exec`, so build RTK first:
-#
-#     cd ../.. && cabal build
+# is taken from the parent project via `cabal exec`.
+# The shared generation rules build RTK before running it.
 #
 # Targets:
 #     make build   - generate front end from c.pg and build ncc + test-qq
@@ -19,6 +18,8 @@ GENERATED := $(GEN)/CLexer.hs $(GEN)/CParser.hs $(GEN)/CQQ.hs \
 .PHONY: all build test conflict-check clean
 
 all: build
+
+include $(ROOT)/rtk.mk
 
 build: ncc test-qq
 
@@ -41,13 +42,9 @@ conflict-check: $(GEN)/CParser.hs $(GEN)/AsmParser.hs
 	fi; \
 	echo "conflict-check: dangling else + QQ dummy bracket, as pinned."
 
-$(GEN)/CLexer.x $(GEN)/CParser.y $(GEN)/CQQ.hs &: c.pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/c.pg $(HERE)/$(GEN)
+$(call rtk-outputs,C): c.pg
 
-$(GEN)/AsmLexer.x $(GEN)/AsmParser.y $(GEN)/AsmQQ.hs &: asm.pg
-	mkdir -p $(GEN)
-	cd $(ROOT) && cabal exec rtk -- $(HERE)/asm.pg $(HERE)/$(GEN)
+$(call rtk-outputs,Asm): asm.pg
 
 $(GEN)/%.hs: $(GEN)/%.x
 	cd $(ROOT) && cabal exec alex -- -g $(HERE)/$< -o $(HERE)/$@
