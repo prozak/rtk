@@ -41,10 +41,12 @@ concurrency:
 # would be saved by whichever job finished first and never updated again,
 # permanently starving the other job).
 
+# Keep the three GHC 9.6.4 jobs on Ubuntu 24.04. Their hsc2hs link
+# commands use -fuse-ld=gold, and the 26.04 image lacks ld.gold.
 jobs:
   core:
     name: Core (lint, suites, QQ)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Skip the duplicate pull_request run for same-repo PRs (see top note).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
 
@@ -215,7 +217,6 @@ jobs:
         run_test "Automated Debug Options" "make test-debug-options"
 
     - name: Print test results summary
-      if: always()
       run: |
         results_file="test-results.txt"
 
@@ -265,7 +266,7 @@ jobs:
 
   corpus:
     name: Corpus (Java + commons-lang)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Skip the duplicate pull_request run for same-repo PRs (see top note).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
 
@@ -383,7 +384,6 @@ jobs:
         run_test "Apache Commons Parser Tests" "make test-parse-commons-lang-all"
 
     - name: Print test results summary
-      if: always()
       run: |
         results_file="test-results.txt"
 
@@ -451,7 +451,7 @@ jobs:
 
   tutorials:
     name: Tutorials
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Skip the duplicate pull_request run for same-repo PRs (see top note).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
 
