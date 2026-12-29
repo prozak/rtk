@@ -5,6 +5,8 @@
 
 import qualified JavaQQ as J
 import qualified JavaParser as JP
+import Control.Exception (evaluate)
+import Data.Generics (Data, everything)
 import Data.List (isInfixOf)
 import Text.Show.Pretty (ppShow)
 
@@ -31,6 +33,11 @@ main = do
     putStrLn "=========================================================="
 
 -- ========== PART 1: Construction Tests ==========
+-- Quasi-quotes are parsed at compile time. Also evaluate the complete
+-- constructed tree so a delayed exception fails the test.
+checkConstructed :: Data a => a -> IO ()
+checkConstructed ast = evaluate $ everything seq (\node -> node `seq` ()) ast
+
 testConstruction :: IO ()
 testConstruction = do
     putStrLn "========== PART 1: Construction Tests =========="
@@ -38,187 +45,150 @@ testConstruction = do
 
     -- Basic expressions
     putStrLn "--- Expressions ---"
-    let _ = [J.expression| x + y |]
+    checkConstructed [J.expression| x + y |]
     putStrLn "✅ [expression| x + y |]"
 
-    let _ = [J.expression| a * b + c / d |]
+    checkConstructed [J.expression| a * b + c / d |]
     putStrLn "✅ [expression| a * b + c / d |]"
 
-    let _ = [J.expression| (x + y) * z - 5 |]
+    checkConstructed [J.expression| (x + y) * z - 5 |]
     putStrLn "✅ [expression| (x + y) * z - 5 |]"
 
-    let _ = [J.expression| x > 0 ? x : -x |]
+    checkConstructed [J.expression| x > 0 ? x : -x |]
     putStrLn "✅ [expression| x > 0 ? x : -x |] (ternary)"
     putStrLn ""
 
     -- Method calls
     putStrLn "--- Method Calls ---"
-    let _ = [J.expression| obj.method(arg) |]
+    checkConstructed [J.expression| obj.method(arg) |]
     putStrLn "✅ [expression| obj.method(arg) |]"
 
-    let _ = [J.expression| obj.method(arg1, arg2, arg3) |]
+    checkConstructed [J.expression| obj.method(arg1, arg2, arg3) |]
     putStrLn "✅ [expression| obj.method(arg1, arg2, arg3) |]"
 
-    let _ = [J.expression| obj1.method1(obj2.method2(arg)) |]
+    checkConstructed [J.expression| obj1.method1(obj2.method2(arg)) |]
     putStrLn "✅ [expression| obj1.method1(obj2.method2(arg)) |] (nested)"
     putStrLn ""
 
     -- Arrays and objects
     putStrLn "--- Arrays & Objects ---"
-    let _ = [J.expression| array[index] |]
+    checkConstructed [J.expression| array[index] |]
     putStrLn "✅ [expression| array[index] |]"
 
-    let _ = [J.expression| new ArrayList() |]
+    checkConstructed [J.expression| new ArrayList() |]
     putStrLn "✅ [expression| new ArrayList() |]"
 
-    let _ = [J.expression| (int) value |]
+    checkConstructed [J.expression| (int) value |]
     putStrLn "✅ [expression| (int) value |] (cast)"
     putStrLn ""
 
     -- Literals
     putStrLn "--- Literals ---"
-    let _ = [J.expression| 42 |]
+    checkConstructed [J.expression| 42 |]
     putStrLn "✅ [expression| 42 |]"
 
-    let _ = [J.expression| "hello world" |]
+    checkConstructed [J.expression| "hello world" |]
     putStrLn "✅ [expression| \"hello world\" |]"
 
-    let _ = [J.literal| true |]
+    checkConstructed [J.literal| true |]
     putStrLn "✅ [literal| true |]"
     putStrLn ""
 
     -- Statements
     putStrLn "--- Statements ---"
-    let _ = [J.statement| return x; |]
+    checkConstructed [J.statement| return x; |]
     putStrLn "✅ [statement| return x; |]"
 
-    let _ = [J.statement| x = 5; |]
+    checkConstructed [J.statement| x = 5; |]
     putStrLn "✅ [statement| x = 5; |]"
 
-    let _ = [J.statement| if (x > 0) { return x; } |]
+    checkConstructed [J.statement| if (x > 0) { return x; } |]
     putStrLn "✅ [statement| if (x > 0) { return x; } |]"
 
-    let _ = [J.statement| if (x > 0) { return x; } else { return -x; } |]
+    checkConstructed [J.statement| if (x > 0) { return x; } else { return -x; } |]
     putStrLn "✅ [statement| if-else |]"
 
-    let _ = [J.statement| if (x > 0) if (y > 0) f(); else g(); |]
+    checkConstructed [J.statement| if (x > 0) if (y > 0) f(); else g(); |]
     putStrLn "✅ [statement| nested if without braces (dangling else) |]"
 
-    let _ = [J.statement| while (x > 0) { x = x - 1; } |]
+    checkConstructed [J.statement| while (x > 0) { x = x - 1; } |]
     putStrLn "✅ [statement| while loop |]"
 
-    let _ = [J.statement| for (int i = 0; i < 10; i = i + 1) { sum = sum + i; } |]
+    checkConstructed [J.statement| for (int i = 0; i < 10; i = i + 1) { sum = sum + i; } |]
     putStrLn "✅ [statement| for loop |]"
     putStrLn ""
 
     -- Statement blocks
     putStrLn "--- Statement Blocks ---"
-    let _ = [J.statementBlock| { return x; } |]
+    checkConstructed [J.statementBlock| { return x; } |]
     putStrLn "✅ [statementBlock| { return x; } |]"
 
-    let _ = [J.statementBlock| { int x = 5; return x; } |]
+    checkConstructed [J.statementBlock| { int x = 5; return x; } |]
     putStrLn "✅ [statementBlock| multi-statement |]"
     putStrLn ""
 
     -- Other constructs
     putStrLn "--- Other Constructs ---"
-    let _ = [J.compoundName| java.util.List |]
+    checkConstructed [J.compoundName| java.util.List |]
     putStrLn "✅ [compoundName| java.util.List |]"
 
-    let _ = [J.modifier| public |]
+    checkConstructed [J.modifier| public |]
     putStrLn "✅ [modifier| public |]"
 
-    let _ = [J.modifier| static |]
+    checkConstructed [J.modifier| static |]
     putStrLn "✅ [modifier| static |]"
 
     putStrLn ""
     putStrLn "Construction tests: ALL PASSED ✅"
 
 -- ========== PART 2: Splicing Tests ==========
+-- Java's Expression splice attaches at PrimaryNoPostfix. Extract that node
+-- from a quoted identifier or literal so that a splice adds the precedence
+-- wrappers exactly once, as in the corresponding concrete Java expression.
+primary :: JP.Expression -> JP.Expression
+primary [J.expression| $Expression:e |] = e
+primary other = error $ "Expected a primary expression, got " ++ ppShow other
+
+expectEqual :: (Eq a, Show a) => String -> a -> a -> IO ()
+expectEqual label expected actual
+    | actual == expected = putStrLn $ "✅ " ++ label
+    | otherwise = fail $ "FAILED: " ++ label
+                       ++ "\nexpected: " ++ ppShow expected
+                       ++ "\nactual:   " ++ ppShow actual
+
 testSplicing :: IO ()
 testSplicing = do
     putStrLn "========== PART 2: Splicing Tests (Shared Types) =========="
-    putStrLn ""
-    putStrLn "These tests verify that shared types enable splicing"
-    putStrLn "in hierarchical expression grammars."
-    putStrLn ""
+    let x = primary [J.expression| x |]
+        one = primary [J.expression| 1 |]
+        two = primary [J.expression| 2 |]
 
-    -- Build base expressions
-    let x = [J.expression| x |]
-    let one = [J.expression| 1 |]
-    let two = [J.expression| 2 |]
-
-    putStrLn "Base expressions: x, one=1, two=2"
-    putStrLn ""
-
-    -- NOTE: Splicing currently requires full type annotation like $Expression:x
-    -- This is a known limitation - see documentation
-    putStrLn "⚠️  Note: Splicing syntax requires type annotation: $Expression:var"
-    putStrLn "    Example: [expression| $Expression:x + $Expression:one |]"
-    putStrLn ""
-
-    putStrLn "--- Test: Addition splicing ---"
-    let spliced1 = [J.expression| $Expression:x + $Expression:one |]
-    putStrLn "✅ [expression| $Expression:x + $Expression:one |]"
-
-    putStrLn "--- Test: Multiplication splicing ---"
-    let spliced2 = [J.expression| $Expression:x * $Expression:two |]
-    putStrLn "✅ [expression| $Expression:x * $Expression:two |]"
-
-    putStrLn "--- Test: Complex splicing ---"
-    let spliced3 = [J.expression| $Expression:x + $Expression:one * $Expression:two |]
-    putStrLn "✅ Complex expression with multiple operators"
-
-    putStrLn "--- Test: Nested splicing ---"
-    let spliced4 = [J.expression| ($Expression:x + $Expression:one) * $Expression:two |]
-    putStrLn "✅ Nested expression with parentheses"
-    putStrLn ""
-
-    putStrLn "Splicing tests: ALL PASSED ✅"
+    expectEqual "addition" [J.expression| x + 1 |]
+        [J.expression| $Expression:x + $Expression:one |]
+    expectEqual "multiplication" [J.expression| x * 2 |]
+        [J.expression| $Expression:x * $Expression:two |]
+    expectEqual "operator precedence" [J.expression| x + 1 * 2 |]
+        [J.expression| $Expression:x + $Expression:one * $Expression:two |]
+    expectEqual "parenthesized addition" [J.expression| (x + 1) * 2 |]
+        [J.expression| ($Expression:x + $Expression:one) * $Expression:two |]
 
 -- ========== PART 3: Pattern Matching Tests ==========
 testPatternMatching :: IO ()
 testPatternMatching = do
     putStrLn "========== PART 3: Pattern Matching Tests =========="
-    putStrLn ""
-    putStrLn "Pattern matching tests verify destructuring with QQ."
-    putStrLn ""
+    let operands [J.expression| $Expression:left + $Expression:right |] = Just (left, right)
+        operands _ = Nothing
 
-    -- Build test expressions
-    let addExpr = [J.expression| a + b |]
-    let litExpr = [J.expression| 42 |]
+    expectEqual "addition binds both operands in order"
+        (Just (primary [J.expression| a |], primary [J.expression| b |]))
+        (operands [J.expression| a + b |])
+    expectEqual "a literal does not match addition"
+        Nothing (operands [J.expression| 42 |])
 
-    putStrLn "Test expressions: addExpr = a + b, litExpr = 42"
-    putStrLn ""
-
-    putStrLn "⚠️  Note: Pattern matching requires same syntax as splicing"
-    putStrLn "    Example: case e of [expression| $Expression:x + $Expression:y |] -> ..."
-    putStrLn ""
-
-    putStrLn "--- Test: Pattern match addition ---"
-    case addExpr of
-        [J.expression| $Expression:left + $Expression:right |] -> do
-            putStrLn "✅ Matched addition pattern"
-            putStrLn $ "  Left: " ++ ppShow left
-            putStrLn $ "  Right: " ++ ppShow right
-        _ -> putStrLn "❌ Did not match"
-
-    putStrLn "--- Test: Negative match (literal vs binary op) ---"
-    case litExpr of
-        [J.expression| $Expression:left + $Expression:right |] ->
-            putStrLn "❌ Unexpected match"
-        _ -> putStrLn "✅ Correctly didn't match"
-
-    putStrLn "--- Test: Extract from return statement ---"
-    let stmt = [J.statement| return x + 1; |]
-    case stmt of
-        [J.statement| return $OptExpression:expr ; |] -> do
-            putStrLn "✅ Extracted expression from return"
-            putStrLn $ "  Expression: " ++ ppShow expr
-        _ -> putStrLn "❌ Could not extract"
-    putStrLn ""
-
-    putStrLn "Pattern matching tests: ALL PASSED ✅"
+    case [J.statement| return x + 1; |] of
+        [J.statement| return $OptExpression:expr ; |] ->
+            expectEqual "return binds its expression" [J.optExpression| x + 1 |] expr
+        other -> fail $ "FAILED: expected a return statement, got " ++ ppShow other
 
 -- ========== PART 4: Literal '$' ($$ escape) Tests ==========
 testDollarEscape :: IO ()
@@ -304,8 +274,6 @@ testSubExpressionSplices = do
     putStrLn ""
     putStrLn "Sub-expression splice tests: ALL PASSED ✅"
 
--- Unlike the informational checks above, a wrong AST here must fail the
--- test binary (and with it `make test-java-qq`), so mismatches are fatal.
 expectInAST :: String -> String -> String -> IO ()
 expectInAST what needle shown
     | not (needle `isInfixOf` shown) =
@@ -315,38 +283,3 @@ expectInAST what needle shown
         error $ "FAILED: " ++ what ++ ": the $$ escape was not collapsed"
               ++ " to a single $ in the AST:\n" ++ shown
     | otherwise = putStrLn $ "✅ " ++ what
-
-{-
-TEST SUMMARY:
-
-✅ Construction: Fully working
-   - All Java constructs can be built using quasi-quotation
-   - 26+ different test cases covering expressions, statements, blocks, etc.
-
-✅ Shared Types: Working
-   - Grammar uses shared Expression type for all 18 expression rules
-   - GenAST deduplicates constructors when combining shared-type rules
-   - The anti-alternative is attached at PrimaryNoPostfix, the bottom of the
-     precedence chain; splices reach every other rule of the group by
-     climbing the chain's unit productions (see Normalize.computeQQAttachPoints)
-
-✅ Splicing: Fully working
-   - One anti-alternative per shared-type group keeps the parser free of
-     splice-induced reduce/reduce conflicts
-   - Syntax: $TypeName:variable
-   - Tests: addition, multiplication, complex expressions, nested
-
-✅ Pattern Matching: Fully working
-   - Depends on splicing infrastructure (now complete)
-   - Same syntax as splicing
-   - Tests: pattern matching, negative matches, extraction
-
-✅ Sub-expression positions: Fully working
-   - Splices parse as operands of binary/prefix/cast/ternary/call/indexing
-     constructs and round-trip through the equivalent pattern splices
-
-IMPACT:
-This test suite demonstrates the COMPLETE solution to the "hierarchical QQ
-problem"! Construction, splicing, and pattern matching ALL work with shared
-types in hierarchical grammars, in any sub-expression position.
--}

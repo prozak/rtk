@@ -22,70 +22,33 @@ Quasi-quotations were originally disabled in commit 98c9397 due to:
 
 These issues have since been fixed in commit f39a9cc with the method body parsing fixes.
 
-## Test File Location
+## What the suite checks
 
-**File**: `/home/user/rtk/test-grammars/java-qq-test.hs`
+[`test-grammars/java-qq-test.hs`](../test-grammars/java-qq-test.hs) evaluates
+each constructed syntax tree, including expressions, statements, blocks,
+qualified names and modifiers. A delayed exception fails the test.
 
-This file is separate from `java-main.hs`, which remains a simple parser driver for regular Java file parsing.
+The splice tests compare the generated AST with a concrete Java quote.
+Java attaches expression splices at `PrimaryNoPostfix`. The `primary`
+helper extracts that node from a quoted identifier or literal so the splice
+adds the surrounding precedence levels exactly once.
 
-## Current Test Cases
+The pattern tests check that `a + b` binds both operands in order, that
+`42` does not match addition, and that `return x + 1;` binds exactly the
+expected optional expression. A mismatch exits the test binary with a
+failure and stops the Make target.
 
-The java-qq-test.hs file includes **26 comprehensive tests** covering quasi-quotation construction:
+## Building and running tests
 
-### Construction Tests (Tests 1-26)
-
-Building AST nodes from Java syntax:
-
-- **Basic expressions** (Tests 1-3): binary operators, method calls, literals
-- **Basic statements** (Tests 4-5): return and assignment statements
-- **Multi-argument method calls** (Tests 6-8): 2-arg, 3-arg, nested calls
-- **Complex expressions** (Tests 9-14): operators, arrays, ternary, new, cast, strings
-- **Blocks and control flow** (Tests 15-20): statement blocks, if/else, while, for
-- **CompoundName, modifiers, literals** (Tests 21-26): qualified names, modifiers, literals
-
-Example:
-```haskell
-let expr1 = [expression| x + y |]
-let stmt1 = [statement| return; |]
-let block1 = [statementBlock| { return x; } |]
-```
-
-### Pattern Matching and Splicing
-
-Pattern matching and anti-quotation (splicing), which used to fail with
-parse errors for hierarchical grammars, work since the shared-type +
-attach-point machinery landed (see `Normalize.computeQQAttachPoints` and
-the summary block at the end of `java-qq-test.hs`). The metavariable
-must name the type explicitly: `$Expression:x`.
-
-- ✅ Pattern matching: `case expr of [expression| $Expression:l + $Expression:r |] -> ...`
-- ✅ Splicing: `let e = [expression| x |] in [expression| $Expression:e + 1 |]`
-
-Parts 2, 3 and 5 of `java-qq-test.hs` exercise both, and the rewrite
-recipe below builds on them.
-
-## Building and Running Tests
-
-### Build the parser and QQ modules:
-```bash
-make build
-```
-
-This will generate:
-- `test-out/JavaLexer.hs` - Lexer from java.pg
-- `test-out/JavaParser.hs` - Parser from java.pg
-- `test-out/JavaQQ.hs` - Quasi-quoter module from java.pg
-
-### Run the quasi-quotation tests:
 ```bash
 make test-java-qq
 make test-java-rewrite   # the rewrite recipe (QQ patterns + SYB) below
 ```
 
-This will:
-1. Copy `java-qq-test.hs` (resp. `java-rewrite-test.hs`) to test-out
-2. Compile it with the generated Java parser modules
-3. Run the quasi-quotation tests
+Both targets build RTK and regenerate the lexer, parser and quasi-quoter
+under `test-out/` when the grammar or generator changes. They also recover
+a missing `JavaQQ.hs`. Run `bash test-generation.sh` to check the Make
+dependencies for a test grammar and a tutorial in a temporary directory.
 
 ### Run regular Java file parsing tests:
 ```bash
