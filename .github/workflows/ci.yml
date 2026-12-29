@@ -415,32 +415,13 @@ jobs:
           exit 0
         fi
 
-    - name: Apache Commons Lang test suite (informational)
-      continue-on-error: true
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-        export LC_ALL=C.UTF-8
-        echo ""
-        echo "==========================================="
-        echo "Apache Commons Lang Test Suite"
-        echo "==========================================="
-        echo "Testing Java parser against 259 real-world Java 8 files."
-        echo "This is informational - many files use unsupported Java 8"
-        echo "features (lambdas, method references, etc)."
-        echo ""
-        make test-suite-commons-lang || true
-        echo ""
-        if [ -f test-results/commons-lang-main/report.txt ]; then
-          echo "Results summary:"
-          head -20 test-results/commons-lang-main/report.txt
-        fi
-
     - name: Upload test artifacts
       if: failure()
       uses: actions/upload-artifact@v4
       with:
         name: test-output-corpus
         path: |
+          test-results/
           test-out/
           happy_log.txt
         if-no-files-found: ignore

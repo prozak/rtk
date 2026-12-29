@@ -1,19 +1,21 @@
-import System.IO(readFile, writeFile)
+import Control.Exception (evaluate)
+import Data.Generics (everything)
 import System.Environment(getArgs)
 import JavaLexer
 import JavaParser
 import Text.Show.Pretty
 import System.Exit(exitFailure, exitSuccess)
 
-data ParseMode = LexOnly | DumpTokens | FullParse
+data ParseMode = LexOnly | DumpTokens | CheckOnly | FullParse
     deriving (Eq, Show)
 
 parseArgs :: [String] -> Either String (ParseMode, String)
 parseArgs args = case args of
     ["--lex-only", file] -> Right (LexOnly, file)
     ["--dump-tokens", file] -> Right (DumpTokens, file)
+    ["--check-only", file] -> Right (CheckOnly, file)
     [file] -> Right (FullParse, file)
-    _ -> Left "Usage: java-main [--lex-only|--dump-tokens] <java-file>"
+    _ -> Left "Usage: java-main [--lex-only|--dump-tokens|--check-only] <java-file>"
 
 -- The generated lexer and parser encode error positions as "LINE:COL:message"
 -- (machine-splittable); render them back human-readably for the console
@@ -29,6 +31,7 @@ renderError err =
 
 -- Simple Java file parser driver
 -- For quasi-quotation tests, see java-qq-test.hs
+main :: IO ()
 main = do
     args <- getArgs
     case parseArgs args of
@@ -37,6 +40,8 @@ main = do
             exitFailure
         Right (mode, file) -> do
             content <- readFile file
+            let ast = either (errorWithoutStackTrace . renderError) id $
+                        scanTokens content >>= parseJava
 
             case mode of
                 LexOnly -> do
@@ -54,10 +59,12 @@ main = do
                     mapM_ (putStrLn . show . ptToken) tokens
                     exitSuccess
 
+                CheckOnly ->
+                    -- Force every node, including lazy parser actions, without
+                    -- formatting a potentially huge AST just to discard it.
+                    evaluate $ everything seq (\node -> node `seq` ()) ast
+
                 FullParse -> do
-                    -- Perform full parse; lexer and parser report errors as Left
-                    let ast = either (errorWithoutStackTrace . renderError) id $
-                                scanTokens content >>= parseJava
                     putStrLn "=== Parsed Java AST ==="
                     putStrLn $ ppShow ast
                     putStrLn "\n=== Parse successful! ==="

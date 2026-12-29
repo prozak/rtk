@@ -13,11 +13,11 @@ make build
 # 2. Initialize test suites (git submodules)
 git submodule update --init --recursive
 
-# 3. Run Apache Commons Lang test suite
-make test-suite-commons-lang
+# 3. Run the same parsing checks as CI
+make test-parse-commons-lang-all
 
 # 4. Analyze failures
-make analyze-failures
+make analyze-failures DIR=test-results/commons-lang-parse-main
 ```
 
 ## Test Suites
@@ -33,7 +33,10 @@ make analyze-failures
 ### Run Tests
 
 ```bash
-# Full parsing tests (informational only)
+# Parse all files and fail on regressions
+make test-parse-commons-lang-all
+
+# Explore all failures, including known ones (any failure exits nonzero)
 make test-suite-commons-lang           # Main sources (259 files)
 make test-suite-commons-lang-all       # All sources (526 files)
 
@@ -42,14 +45,18 @@ make test-lex-commons-lang             # Main sources (259 files)
 make test-lex-commons-lang-all         # All sources (526 files)
 
 # Analyze failures
-make analyze-failures DIR=test-results/commons-lang-main
+make analyze-failures DIR=test-results/commons-lang-parse-main
 ```
 
 ### Test Scripts
 
-- **test-java-suite.sh**: Automated test runner with progress bar
-  - Supports `--lex-only` flag for lexical parsing only
-  - Usage: `./test-java-suite.sh [--lex-only] <directory> [output-dir]`
+- **test-java-suite.sh** runs the corpus with Bash 4 or later.
+  - `--blacklist FILE` skips the listed paths.
+  - `--expect-failures FILE` tests the listed paths and reports any that now pass.
+  - `--lex-only` checks tokenization alone.
+  - The default driver uses `java-main --check-only` to evaluate the entire
+    syntax tree without printing it. Run `test-out/java-main <file.java>`
+    to inspect the tree for one file.
 - **analyze-failures.sh**: Categorizes errors and generates reports
 
 ### Adding New Test Suites
@@ -59,7 +66,7 @@ make analyze-failures DIR=test-results/commons-lang-main
 git submodule add <url> test-suites/<name>
 
 # 2. Add Makefile target
-test-suite-<name>: build
+test-suite-<name>: test-out/java-main
 	./test-java-suite.sh test-suites/<name>/src/main/java test-results/<name>
 
 # 3. Update .PHONY
@@ -70,25 +77,14 @@ test-suite-<name>: build
 
 Results are saved to `test-results/<suite-name>/`:
 ```
-test-results/commons-lang-main/
+test-results/commons-lang-parse-main/
 ├── report.txt              # Summary statistics
 ├── succeeded/              # Successful parses
-│   ├── list.txt
-│   └── [files].java
+│   └── list.txt
 └── failed/                 # Failed parses
     ├── list.txt
     └── [files].java.err
 ```
-
-## Interpreting Results
-
-The parser currently supports Java 8 syntax **except**:
-- Lambda expressions (`() -> {}`)
-- Method references (`Class::method`)
-- Default methods in interfaces
-- Type annotations
-
-Many test failures are expected for code using these features.
 
 ## CI Integration
 
@@ -101,13 +97,13 @@ run_test "Apache Commons Lexical Tests" "make test-lex-commons-lang-all"
 
 This ensures that the Java lexer can tokenize all Apache Commons Java files without errors.
 
-### Full Parsing Tests (Informational)
+### Full Parsing Tests (Required)
 
-Full parsing tests run as informational steps (continue-on-error) to track progress:
-```yaml
-- name: Apache Commons Lang test suite (informational)
-  continue-on-error: true
-  run: make test-suite-commons-lang
-```
+`make test-parse-commons-lang-all` parses the main and test sources once
+each. The reports in `test-results/commons-lang-parse-{main,tests}/` include
+known failures so the totals show coverage across the entire corpus.
 
-This tracks parser progress without blocking CI, as many files use unsupported Java 8 features (lambdas, method references, etc.).
+An unlisted failure fails the job. When a listed file starts passing,
+remove its path from [the main list](../test-suites/commons-lang-parser-blacklist.txt)
+or [the test list](../test-suites/commons-lang-parser-blacklist-tests.txt).
+Both lists describe the remaining grammar limitations.

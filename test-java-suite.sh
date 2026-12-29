@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test runner for parsing a suite of Java files
-# Usage: ./test-java-suite.sh [--lex-only] [--blacklist <file>] <directory> [output-dir]
+# Usage: ./test-java-suite.sh [--lex-only] [--blacklist FILE | --expect-failures FILE] DIR [output-dir]
 
 set -euo pipefail
 
@@ -14,6 +14,7 @@ NC='\033[0m' # No Color
 # Parse options
 LEX_ONLY=false
 BLACKLIST_FILE=""
+EXPECT_FAILURES=false
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -21,7 +22,14 @@ while [ "$#" -gt 0 ]; do
             LEX_ONLY=true
             shift
             ;;
-        --blacklist)
+        --blacklist|--expect-failures)
+            if [ -n "$BLACKLIST_FILE" ] || [ "$#" -lt 2 ]; then
+                echo "Specify one of --blacklist FILE or --expect-failures FILE" >&2
+                exit 1
+            fi
+            if [ "$1" = --expect-failures ]; then
+                EXPECT_FAILURES=true
+            fi
             BLACKLIST_FILE="$2"
             shift 2
             ;;
@@ -33,10 +41,10 @@ done
 
 # Check arguments
 if [ $# -lt 1 ]; then
-    echo "Usage: $0 [--lex-only] [--blacklist <file>] <directory> [output-dir]"
+    echo "Usage: $0 [--lex-only] [--blacklist FILE | --expect-failures FILE] DIR [output-dir]"
     echo "Example: $0 test-suites/commons-lang/src/main/java results/commons-lang"
     echo "Example: $0 --lex-only test-suites/commons-lang/src/main/java results/commons-lang-lex"
-    echo "Example: $0 --lex-only --blacklist test-suites/commons-lang/lexer-blacklist.txt test-suites/commons-lang/src/main/java"
+    echo "Example: $0 --expect-failures test-suites/commons-lang-parser-blacklist.txt test-suites/commons-lang/src/main/java"
     exit 1
 fi
 
@@ -59,9 +67,16 @@ if [ -z "${JAVA_PARSER:-}" ]; then
             exit 1
         }
     fi
-    JAVA_PARSER="./test-out/java-main"
+    PARSER_CMD=(./test-out/java-main)
+    if [ "$LEX_ONLY" = false ]; then
+        PARSER_CMD+=(--check-only)
+    fi
 else
     echo -e "${BLUE}Using custom Java parser: $JAVA_PARSER${NC}"
+    PARSER_CMD=("$JAVA_PARSER")
+fi
+if [ "$LEX_ONLY" = true ]; then
+    PARSER_CMD+=(--lex-only)
 fi
 
 # Create output directory
@@ -78,13 +93,13 @@ if [ -n "$BLACKLIST_FILE" ]; then
         exit 1
     fi
     echo -e "${BLUE}Loading blacklist from $BLACKLIST_FILE...${NC}"
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
         # Skip comments and empty lines
         [[ "$line" =~ ^#.*$ || -z "$line" ]] && continue
         BLACKLIST["$line"]=1
         BLACKLIST_LOADED=$((BLACKLIST_LOADED + 1))
     done < "$BLACKLIST_FILE"
-    echo -e "${BLUE}Loaded ${BLACKLIST_LOADED} blacklisted files${NC}"
+    echo -e "${BLUE}Loaded ${BLACKLIST_LOADED} listed paths${NC}"
 fi
 
 # Find all Java files
@@ -104,23 +119,21 @@ echo ""
 SUCCESS_COUNT=0
 FAIL_COUNT=0
 BLACKLIST_COUNT=0
+EXPECTED_FAIL_COUNT=0
 declare -a FAILED_FILES
-declare -a SUCCESS_FILES
-declare -a BLACKLISTED_FILES
+: > "$OUTPUT_DIR/succeeded/list.txt"
+: > "$OUTPUT_DIR/failed/list.txt"
+: > "$OUTPUT_DIR/blacklisted.txt"
 
 # Progress bar function
 progress_bar() {
     local current=$1
     local total=$2
-    local width=50
+    local bar='=================================================='
+    local width=${#bar}
     local percentage=$((current * 100 / total))
     local filled=$((width * current / total))
-    local empty=$((width - filled))
-
-    printf "\r["
-    printf "%${filled}s" | tr ' ' '='
-    printf "%${empty}s" | tr ' ' ' '
-    printf "] %3d%% (%d/%d)" "$percentage" "$current" "$total"
+    printf "\r[%-*s] %3d%% (%d/%d)" "$width" "${bar:0:filled}" "$percentage" "$current" "$total"
 }
 
 # Test each file
@@ -132,29 +145,34 @@ for java_file in "${JAVA_FILES[@]}"; do
     progress_bar $CURRENT $TOTAL_FILES
 
     # Get relative path for reporting
-    REL_PATH="${java_file#$JAVA_DIR/}"
+    REL_PATH="${java_file#"${JAVA_DIR%/}"/}"
 
-    # Check if file is blacklisted
-    if [ -n "$BLACKLIST_FILE" ] && [ -n "${BLACKLIST[$REL_PATH]:-}" ]; then
+    # A blacklist skips files. Expected failures are still parsed so a
+    # single pass measures coverage and detects regressions.
+    listed=${BLACKLIST[$REL_PATH]:-}
+    if [ -n "$listed" ] && [ "$EXPECT_FAILURES" = false ]; then
         BLACKLIST_COUNT=$((BLACKLIST_COUNT + 1))
-        BLACKLISTED_FILES+=("$REL_PATH")
-        echo "$REL_PATH" >> "$OUTPUT_DIR/blacklisted.txt" 2>/dev/null || true
+        echo "$REL_PATH" >> "$OUTPUT_DIR/blacklisted.txt"
         continue
     fi
 
-    # Try to parse the file (with optional --lex-only flag)
-    if [ "$LEX_ONLY" = true ]; then
-        PARSER_CMD="$JAVA_PARSER --lex-only $java_file"
-    else
-        PARSER_CMD="$JAVA_PARSER $java_file"
-    fi
-
-    if $PARSER_CMD > "$OUTPUT_DIR/tmp.out" 2>&1; then
+    if "${PARSER_CMD[@]}" "$java_file" > "$OUTPUT_DIR/tmp.out" 2>&1; then
         SUCCESS_COUNT=$((SUCCESS_COUNT + 1))
-        SUCCESS_FILES+=("$REL_PATH")
+        if [ -n "$listed" ]; then
+            printf '\nNow passes: %s (remove from %s)\n' "$REL_PATH" "$BLACKLIST_FILE"
+        fi
         echo "$REL_PATH" >> "$OUTPUT_DIR/succeeded/list.txt"
     else
+        parser_status=$?
         FAIL_COUNT=$((FAIL_COUNT + 1))
+        # java-main exits 1 on rejected input. A crash or missing executable
+        # must fail the run even for a known parser limitation.
+        if [ -n "$listed" ] && [ "$parser_status" -eq 1 ]; then
+            EXPECTED_FAIL_COUNT=$((EXPECTED_FAIL_COUNT + 1))
+        elif [ "$EXPECT_FAILURES" = true ]; then
+            printf '\nUnexpected failure: %s\n' "$REL_PATH"
+            cat "$OUTPUT_DIR/tmp.out"
+        fi
         FAILED_FILES+=("$REL_PATH")
 
         # Save error output
@@ -169,6 +187,7 @@ echo ""
 
 # Calculate statistics
 TESTED_FILES=$((TOTAL_FILES - BLACKLIST_COUNT))
+UNEXPECTED_FAIL_COUNT=$((FAIL_COUNT - EXPECTED_FAIL_COUNT))
 if [ $TESTED_FILES -gt 0 ]; then
     SUCCESS_RATE=$((SUCCESS_COUNT * 100 / TESTED_FILES))
     FAIL_RATE=$((FAIL_COUNT * 100 / TESTED_FILES))
@@ -199,6 +218,8 @@ Blacklisted:    $BLACKLIST_COUNT
 Tested:         $TESTED_FILES
 Successful:     $SUCCESS_COUNT ($SUCCESS_RATE%)
 Failed:         $FAIL_COUNT ($FAIL_RATE%)
+Expected failures: $EXPECTED_FAIL_COUNT
+Unexpected failures: $UNEXPECTED_FAIL_COUNT
 
 EOF
 
@@ -221,7 +242,10 @@ if [ $BLACKLIST_COUNT -gt 0 ]; then
     echo -e "Tested:         $TESTED_FILES"
 fi
 echo -e "${GREEN}Successful:     $SUCCESS_COUNT ($SUCCESS_RATE%)${NC}"
-if [ $FAIL_COUNT -gt 0 ]; then
+if [ "$EXPECT_FAILURES" = true ]; then
+    echo "Expected failures: $EXPECTED_FAIL_COUNT"
+    echo "Unexpected failures: $UNEXPECTED_FAIL_COUNT"
+elif [ $FAIL_COUNT -gt 0 ]; then
     echo -e "${RED}Failed:         $FAIL_COUNT ($FAIL_RATE%)${NC}"
 else
     echo -e "${GREEN}Failed:         $FAIL_COUNT ($FAIL_RATE%)${NC}"
@@ -248,8 +272,8 @@ fi
 rm -f "$OUTPUT_DIR/tmp.out"
 
 # Exit with appropriate code
-if [ $FAIL_COUNT -eq 0 ]; then
-    echo -e "${GREEN}All tests passed!${NC}"
+if [ $UNEXPECTED_FAIL_COUNT -eq 0 ]; then
+    echo -e "${GREEN}No unexpected failures.${NC}"
     exit 0
 else
     echo -e "${YELLOW}Some tests failed. Check the report for details.${NC}"

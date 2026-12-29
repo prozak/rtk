@@ -450,14 +450,14 @@ test-debug-options: build | test-out
 # ============================================================================
 
 # Test Apache Commons Lang main sources (259 files) - Full parsing (informational)
-test-suite-commons-lang: build
+test-suite-commons-lang: test-out/java-main
 	@echo "========================================"
 	@echo "Testing Apache Commons Lang (main sources)"
 	@echo "========================================"
 	@./test-java-suite.sh test-suites/commons-lang/src/main/java test-results/commons-lang-main
 
 # Test Apache Commons Lang test sources (267 files) - Full parsing (informational)
-test-suite-commons-lang-tests: build
+test-suite-commons-lang-tests: test-out/java-main
 	@echo "========================================"
 	@echo "Testing Apache Commons Lang (test sources)"
 	@echo "========================================"
@@ -493,24 +493,28 @@ test-lex-commons-lang-all: test-lex-commons-lang test-lex-commons-lang-tests
 	@echo "Apache Commons Lang lexical parsing tests completed"
 	@echo "========================================"
 
-# Full parsing tests for Apache Commons Lang (required tests, will fail on errors)
-# Uses RTK-generated Happy parser with blacklist for unsupported Java 8+ features
+# Parse every file once for both the coverage report and the regression gate.
+# Only failures outside the known lists fail the suite.
 test-parse-commons-lang: test-out/java-main
 	@echo "========================================"
 	@echo "Full Parsing: Apache Commons Lang (main sources)"
-	@echo "This is a REQUIRED test - failures will break the build"
+	@echo "Unexpected parse failures will break the build"
 	@echo "========================================"
-	@JAVA_PARSER=./test-out/java-main ./test-java-suite.sh --blacklist test-suites/commons-lang-parser-blacklist.txt test-suites/commons-lang/src/main/java test-results/commons-lang-parse-main
+	@./test-java-suite.sh --expect-failures test-suites/commons-lang-parser-blacklist.txt test-suites/commons-lang/src/main/java test-results/commons-lang-parse-main
 
 test-parse-commons-lang-tests: test-out/java-main
 	@echo "========================================"
 	@echo "Full Parsing: Apache Commons Lang (test sources)"
-	@echo "This is a REQUIRED test - failures will break the build"
+	@echo "Unexpected parse failures will break the build"
 	@echo "========================================"
-	@JAVA_PARSER=./test-out/java-main ./test-java-suite.sh --blacklist test-suites/commons-lang-parser-blacklist-tests.txt test-suites/commons-lang/src/test/java test-results/commons-lang-parse-tests
+	@./test-java-suite.sh --expect-failures test-suites/commons-lang-parser-blacklist-tests.txt test-suites/commons-lang/src/test/java test-results/commons-lang-parse-tests
+
+.PHONY: test-java-corpus
+test-java-corpus: test-out/java-main
+	bash test-java-corpus.sh
 
 # Test both main and test sources with full parsing
-test-parse-commons-lang-all: test-parse-commons-lang test-parse-commons-lang-tests
+test-parse-commons-lang-all: test-java-corpus test-parse-commons-lang test-parse-commons-lang-tests
 	@echo ""
 	@echo "========================================"
 	@echo "Apache Commons Lang full parsing tests completed"
@@ -531,7 +535,7 @@ analyze-failures:
 	fi
 
 # Quick test on a single directory
-test-suite: build
+test-suite: test-out/java-main
 	@if [ -z "$(DIR)" ]; then \
 		echo "Usage: make test-suite DIR=<path-to-java-sources>"; \
 		echo "Example: make test-suite DIR=test-suites/commons-lang/src/main/java"; \
