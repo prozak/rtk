@@ -23,15 +23,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
-# Every job below carries the same `if:` (GitHub has no workflow-level if):
-# same-repo PRs already get a push-event run for every head sha (claude/**
-# and the protected branches are all in the push trigger), and check runs
-# attach to the PR by sha, so the pull_request-event twin of that run is
-# pure duplication and every job skips it. Fork PRs produce no in-repo push
-# events and keep their pull_request run. A job skipped by its `if:` still
-# reports a "skipped" check run, which branch protection counts as
-# satisfied - unlike a workflow-level filter, which would leave required
-# checks hanging as "Expected".
+# Skip duplicate PR jobs only for same-repo branches covered by on.push.
+# Forks and other branches (e.g. fix/**) rely on the pull_request run.
+# Keep the shared run-ci condition in sync with on.push.branches above.
 #
 # The old single test job is split into three parallel ones - core, corpus,
 # tutorials - so wall clock is max() of the slices, not their sum. Each job
@@ -47,8 +41,11 @@ jobs:
   core:
     name: Core (lint, suites, QQ)
     runs-on: ubuntu-24.04
-    # Skip the duplicate pull_request run for same-repo PRs (see top note).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: &run-ci >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !(startsWith(github.head_ref, 'claude/') ||
+        github.head_ref == 'main' || github.head_ref == 'master' || github.head_ref == 'develop')
 
     steps:
     # No submodules: the commons-lang corpus is only used by the corpus job.
@@ -267,8 +264,7 @@ jobs:
   corpus:
     name: Corpus (Java + commons-lang)
     runs-on: ubuntu-24.04
-    # Skip the duplicate pull_request run for same-repo PRs (see top note).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: *run-ci
 
     steps:
     - name: Checkout repository
@@ -452,8 +448,7 @@ jobs:
   tutorials:
     name: Tutorials
     runs-on: ubuntu-24.04
-    # Skip the duplicate pull_request run for same-repo PRs (see top note).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: *run-ci
 
     steps:
     - name: Checkout repository
@@ -539,8 +534,7 @@ jobs:
   ghc-latest:
     name: GHC 9.14 early warning
     runs-on: ubuntu-latest
-    # Skip the duplicate pull_request run for same-repo PRs (see top note).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: *run-ci
 
     steps:
     - name: Checkout repository
