@@ -170,7 +170,5 @@ lower scoped source into flat IR.
 
 ## Next
 
-Stage 8 adds loops — `for`, `while`, `do`, and `break`/`continue`, which need
-a *loop context* threaded through statement codegen for their jump targets.
-It is task **C8** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+Continue with the [stage 8 discussion](https://github.com/prozak/rtk/issues/192)
+or return to the [chapter index](README.md).

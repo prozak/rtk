@@ -31,9 +31,8 @@ verified against the build.
 | [06 — if/else and ?:](06-conditionals.md) | [Part 6](https://norasandler.com/2018/02/25/Write-a-Compiler-6.html) | The statement/declaration split, the dangling else (a pinned, intentional conflict), and jump diamonds. |
 | [07 — Blocks and scoping](07-blocks.md) | [Part 7](https://norasandler.com/2018/03/14/Write-a-Compiler-7.html) | Compound statements, the scope stack, and alpha-renaming: the first pass that rewrites the tree (monadic SYB). |
 
-Stages 8–10 (loops through file-scope variables) are implemented one at a
-time; each adds a page here. Until then they live as task descriptions in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+For work beyond the published chapters, see the
+[open C compiler issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Fc-compiler%22+NOT+%22pl0%22+NOT+%22lets-build-a-compiler%22).
 
 ## Conventions on these pages
 

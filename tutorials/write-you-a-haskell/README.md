@@ -37,9 +37,8 @@ Chapter 3's content (writing a parser combinator library) is replaced by
 RTK itself; its calculator example is subsumed by `lc.pg`. Chapters 13+
 of the tutorial were never written.
 
-Follow-up work (layout via issue #95, full chapter-12 pattern compilation,
-a native backend through the asm grammar, QQ ergonomics, REPL upgrades) is
-sketched as pasteable task blobs in `docs/wyah-follow-ups-plan.md`.
+See the [open Write You a Haskell issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Fwrite-you-a-haskell%22)
+for current work on the four interpreters.
 
 ## The lc language (chapters 3-4)
 

@@ -226,8 +226,5 @@ total functions.
 
 ## Next
 
-Stage 3 adds the binary operators `+ - * /` and, with them, the expression
-**precedence cascade** — the first place the `,`-lifted grammar style the
-[project README](../README.md) keeps mentioning actually matters. It is task
-**C3** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+[Stage 3](03-binary.md) adds `+`, `-`, `*` and `/`. The grammar uses
+lifted alternatives to express operator precedence.

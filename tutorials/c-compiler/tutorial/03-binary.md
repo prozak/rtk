@@ -241,7 +241,5 @@ passes grew by a stack machine and two operator tables.
 
 ## Next
 
-Stage 4 adds the relational and logical operators (`== != < <= > >= && ||`),
-which extend the cascade further and bring short-circuit evaluation, where
-code generation first needs a supply of unique labels. It is task **C4** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+[Stage 4](04-relational.md) extends the precedence rules with relational
+and logical operators. Short-circuit evaluation introduces unique labels.

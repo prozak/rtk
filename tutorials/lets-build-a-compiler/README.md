@@ -26,18 +26,10 @@ cd tutorials/lets-build-a-compiler
 make test
 ```
 
-## Roadmap
+## Contributing
 
-Each milestone is broken into a pasteable session-task blob in
-[`TASKS.md`](TASKS.md).
-
-| Milestone | Tutorial parts | Deliverable |
-|-----------|----------------|-------------|
-| 0 (this)  | 2-4 | calc grammar + QQ interpreter + idiom verification |
-| 1 | 5-12 | `tiny.pg`: the complete TINY 1.3 language (PROGRAM/VAR/IF/WHILE/READ/WRITE, boolean and relational operators) |
-| 2 | 10 | two backends: an interpreter for executable tests, and a 68000 emitter mirroring the tutorial's exact instruction sequences |
-| 3 | 5, 12 | the RTK showcase: FOR/REPEAT as grammar sugar desugared to core WHILE via QQ rewrites, constant folding as an AST pass |
-| 4 (maybe) | 13-14 | procedures and types (the KISS subset) |
+See the [open calculator and TINY issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Flets-build-a-compiler%22)
+for upcoming milestones and their prerequisites.
 
 ## RTK idioms this tutorial leans on
 

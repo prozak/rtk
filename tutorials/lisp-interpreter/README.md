@@ -371,19 +371,11 @@ accidents:
 
 ## 9. Where to go from here
 
-- **Push special forms into the grammar.** The parent repo's
-  [`test-grammars/p.pg`](../../test-grammars/p.pg) shows the other
-  design: `E = '(' 'if0' E E E ')' | ...` gives each form its own
-  constructor and makes `(if)` a *parse* error instead of a runtime one.
-  The price is that `quote` needs explicit reflection and `if` stops
-  being a usable variable name. Porting this interpreter to that style is
-  a one-evening exercise.
-- **Quote sugar.** `'x` for `(quote x)` is one grammar alternative —
-  compare with what it costs in a hand-rolled tokenizer.
-- **More of lispy.py**: tail calls (make `eval` loop instead of recurse),
-  `define-macro` (let users add `expand` rules at runtime), proper
-  hygiene for the expander.
+Compare this reader with [`test-grammars/p.pg`](../../test-grammars/p.pg).
+Its `if0` rule requires three operands, so the parser can reject a malformed
+conditional before evaluation. Giving Scheme's `if` its own rule would
+require the reader to handle the same symbol in quoted data such as
+`(quote (if))`.
 
-The whole port is: a 15-line grammar, about 560 lines of ordinary,
-commented Haskell (a third of it the standard environment, another chunk
-the test suite), and zero hand-written parsing code.
+See the [open Scheme interpreter issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Flisp-interpreter%22)
+for current work on the reader, evaluator and macro expander.

@@ -219,7 +219,5 @@ antiquote shape as a side effect of where it sits in the rules.
 
 ## Next
 
-Stage 7 adds compound statements (`{ ... }` as a statement) and real block
-scoping — the resolve pass grows a scope stack, and shadowing gets its
-semantics. It is task **C7** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+[Stage 7](07-blocks.md) introduces compound statements. The resolver uses
+a stack of scopes to handle shadowed variables.

@@ -166,6 +166,14 @@ cabal build
 cabal test
 ```
 
+## Contributing
+
+Use [GitHub Issues](https://github.com/prozak/rtk/issues) for tasks, design
+decisions and progress updates. Link to the issue from relevant documentation.
+To get started, browse
+[good first issues](https://github.com/prozak/rtk/labels/good%20first%20issue)
+or [help wanted](https://github.com/prozak/rtk/labels/help%20wanted).
+
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.

@@ -157,8 +157,9 @@ long time; the causes are avoidable, and `c.pg` is written to avoid them:
 ## Known RTK limitations to design around
 
 - **One antiquote shape per AST type** (scalar or list, whichever is
-  normalized first — see `_antiRuleCache` in `Normalize.hs`, and #162 for the
-  planned fix). `c.pg` orders `BlockItemList = BlockItem*` before `BlockItem`,
+  normalized first, as recorded by `_antiRuleCache` in `Normalize.hs`).
+  See [issue #162](https://github.com/prozak/rtk/issues/162).
+  `c.pg` orders `BlockItemList = BlockItem*` before `BlockItem`,
   so type `BlockItem` gets the *list* shape: `$stmts` binds/splices a whole
   `[BlockItem]`, while a scalar `$blockItem1` antiquote would misbehave
   silently. Scalar antiquotes are fine for types never used in a list rule
@@ -179,27 +180,8 @@ long time; the causes are avoidable, and `c.pg` is written to avoid them:
   names: the `Exp` quoter is `exp`, hence `import Prelude hiding (exp)`.
   Avoid rule names that lowercase to Haskell keywords (`If`, `Do`, `Type`...).
 
-## Roadmap
+## Contributing
 
-Following the blog series, one stage at a time. Stages 1–7 (integers, unary
-operators, binary operators with the precedence cascade, relational/logical
-operators with short-circuiting, local variables with a name-resolution
-semantic pass, if/else with the conditional expression, and compound
-statements with block scoping via alpha-renaming) are done; up next:
-
-8. loops, `break`/`continue`
-9. function calls (System V calling convention)
-10. global variables
-
-Each stage — plus the RTK-side follow-ups this PoC surfaced (both antiquote
-shapes per type, mixed list patterns, vendoring the official suite, named
-constructors, a companion tutorial retelling the blog series with RTK,
-extraction to a separate repository) — is written up as a self-contained
-task blob in
-[`docs/c-compiler-tutorial-plan.md`](../../docs/c-compiler-tutorial-plan.md);
-pick the next one from there.
-
-This directory deliberately depends on the parent checkout only through
-`cabal exec`; giving it its own `.cabal` file (depending on alex/happy/ghc
-plus `syb` for the generated QQ modules) is all it takes to move it to its
-own repository.
+See the [open C compiler issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Fc-compiler%22+NOT+%22pl0%22+NOT+%22lets-build-a-compiler%22)
+for current work. The [companion tutorial](tutorial/README.md) covers the
+stages you can build and run today.

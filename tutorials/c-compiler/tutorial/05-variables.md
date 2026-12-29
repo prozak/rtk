@@ -244,8 +244,5 @@ program for a reason the grammar cannot express.
 
 ## Next
 
-Stage 6 adds `if`/`else` statements and the `?:` conditional expression — the
-first *control flow* in the source language, which brings the classic
-dangling-else parsing question and reuses the stage-4 label supply. It is task
-**C6** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+[Stage 6](06-conditionals.md) introduces `if`, `else` and `?:`. It covers
+the dangling-else conflict and reuses the labels from stage 4.

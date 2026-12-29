@@ -217,7 +217,5 @@ reuses.
 
 ## Next
 
-Stage 5 adds local variables — declarations, assignment, and variable
-references — which brings the compiler's first **semantic pass** (resolving
-names to stack slots) and a new way to reject programs. It is task **C5** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md).
+[Stage 5](05-variables.md) adds local variables. A new semantic pass
+resolves names to stack slots and rejects invalid references.

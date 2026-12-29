@@ -94,29 +94,8 @@ The grammar-convention and limitation notes in
 rule), so `$s1` binds one statement and `begin` blocks are matched
 positionally (`begin $s1 ; $s2 end`) or through the list constructor.
 
-## Roadmap
+## Contributing
 
-[`PLAN.md`](PLAN.md) breaks the remaining work into self-contained task
-blobs, each written to be pasted into a fresh session as the task
-description. In dependency order:
-
-1. semantic analysis (`Check.hs`): pl0c's check set with line-numbered
-   diagnostics via the AST's `RtkPos` positions
-2. the C code generator (series part 5): `pl0 file.pl0` → C → `cc` →
-   runnable binary, with `run_tests.sh` executing every valid program
-3. I/O statements (part 6): `writeInt`, `readInt into`, ... — sample
-   programs gain `.expected` outputs
-4. arrays (part 7): `size` declarations, indexing, array/scalar checks
-5. strings, `forward`, `exit`, `and`/`or`/`not`, `mod` (part 8) —
-   pl0c feature parity
-6. an optimizer pass (`-O`): QQ rewrite rules + SYB, the pass the
-   single-pass C original structurally cannot have
-7. (core RTK) scalar and list antiquotes for one type — lifts the
-   `$stmts` whole-list-binder limitation both tutorials design around
-8. `TUTORIAL.md`: the original series retold with RTK, part by part —
-   original prose, sections linking each source post, every snippet
-   copied from the working files (startable now for parts 1-3)
-
-This directory deliberately depends on the parent checkout only through
-`cabal exec`; giving it its own `.cabal` file is all it takes to move it to
-its own repository.
+See the [open PL/0 issues](https://github.com/prozak/rtk/issues?q=is%3Aissue+is%3Aopen+in%3Abody+%22tutorials%2Fpl0-compiler%22)
+for current work. Keep the tutorial self-contained by using `cabal exec`
+to access the parent project's toolchain.

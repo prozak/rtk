@@ -279,11 +279,9 @@ rather than ship.
 > line breaks between list elements. RTK's `block` layout inserts breaks for
 > bracket-enclosed lists (a `{ … }` statement list), but assembly's
 > instructions are a top-level `AsmItem*` with no enclosing brackets, so they
-> stay on one line. A small PP option could close that gap (task R7 in the
-> [plan](../../../docs/c-compiler-tutorial-plan.md)); until it exists,
-> `Emit.hs` is the ~30 lines that produce gas-valid text — and, as a bonus,
-> idiomatic formatting (indentation, `main:`, `$2`) the structural printer
-> would not give.
+> stay on one line. `Emit.hs` puts each instruction on its own line and
+> formats labels and immediates as `main:` and `$2`. See the
+> [assembly layout discussion](https://github.com/prozak/rtk/issues/266).
 
 > **Antiquote spacing.** The label pattern is written `[asmItem| $sym : |]`
 > with a space before the `:`. Written `$sym:`, the `:` would be read as part
@@ -397,8 +395,5 @@ lexer, the parser, the AST, and the quasi-quoters for both languages.
 
 ## Next
 
-Stage 2 adds the unary operators `-`, `~`, and `!`, where `codegen` first
-becomes recursive over nested expressions. It is written up — with the `c.pg`
-and `asm.pg` growth and the RTK-specific gotchas — as task **C2** in
-[`docs/c-compiler-tutorial-plan.md`](../../../docs/c-compiler-tutorial-plan.md),
-and a page will appear here when it lands.
+[Stage 2](02-unary.md) adds unary operators `-`, `~` and `!`. The code
+generator starts calling itself to handle nested expressions.
