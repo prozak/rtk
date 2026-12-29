@@ -2,17 +2,13 @@ name: CI
 
 on:
   push:
-    # claude/** are session work branches: they get the full battery on every
-    # push, pre-merge, like a PR would (superseded runs on the same ref are
-    # cancelled by the concurrency group below).
+    # Keep pre-PR feedback on claude/** branches.
     branches: [ main, master, develop, 'claude/**' ]
-    # Docs-only pushes skip the whole battery. A push event lists every file
-    # it changed, and one non-ignored file brings the full run back, so
-    # pushes touching code+docs still run. Trade-off: a docs-only push
-    # reports no check runs for its sha at all.
     paths-ignore:
       - '**.md'
       - 'docs/**'
+  # Always run the PR matrix, even for docs or branches covered by push.
+  # The default branch requires the Core, Corpus and Tutorials check names.
   pull_request:
     branches: [ main, master, develop ]
   workflow_dispatch:
@@ -20,8 +16,7 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on the same ref, but never on master: every master
-# push must produce a complete CI record.
+# Keep PR runs independent from push runs. Never cancel a running master build.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -32,13 +27,6 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
-    # Suppress a duplicate PR run only for same-repo branches covered by
-    # on.push.branches. Forks and other branches rely on the PR run.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name != github.repository ||
-      !(startsWith(github.head_ref, 'claude/') ||
-        github.head_ref == 'main' || github.head_ref == 'master' || github.head_ref == 'develop')
     strategy:
       fail-fast: false
       matrix:
