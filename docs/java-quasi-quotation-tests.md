@@ -33,10 +33,10 @@ Java attaches expression splices at `PrimaryNoPostfix`. The `primary`
 helper extracts that node from a quoted identifier or literal so the splice
 adds the surrounding precedence levels exactly once.
 
-The pattern tests check that `a + b` binds both operands in order, that
-`42` does not match addition, and that `return x + 1;` binds exactly the
-expected optional expression. A mismatch exits the test binary with a
-failure and stops the Make target.
+The addition pattern must bind both operands of `a + b` in order and
+reject `42`. The return pattern must extract the expected optional
+expression from `return x + 1;` and reject the assignment `x = 1;`.
+A mismatch exits the test binary with a failure and stops the Make target.
 
 ## Building and running tests
 

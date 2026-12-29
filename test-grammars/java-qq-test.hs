@@ -185,10 +185,14 @@ testPatternMatching = do
     expectEqual "a literal does not match addition"
         Nothing (operands [J.expression| 42 |])
 
-    case [J.statement| return x + 1; |] of
-        [J.statement| return $OptExpression:expr ; |] ->
-            expectEqual "return binds its expression" [J.optExpression| x + 1 |] expr
-        other -> fail $ "FAILED: expected a return statement, got " ++ ppShow other
+    let returnExpr [J.statement| return $OptExpression:expr; |] = Just expr
+        returnExpr _ = Nothing
+
+    expectEqual "return binds its expression"
+        (Just [J.optExpression| x + 1 |])
+        (returnExpr [J.statement| return x + 1; |])
+    expectEqual "an assignment does not match return"
+        Nothing (returnExpr [J.statement| x = 1; |])
 
 -- ========== PART 4: Literal '$' ($$ escape) Tests ==========
 testDollarEscape :: IO ()
