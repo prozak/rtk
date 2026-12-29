@@ -81,7 +81,7 @@ quoteBlockExp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` antiIdentExp `Generics.extQ` antiBlockExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp) expr
+  dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` anti_List_IdentExp `Generics.extQ` antiBlockExp `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp `Generics.extQ` antiIdentExp) expr
 quoteBlockPat :: Data.Data a => String -> (Program -> a) -> String -> TH.PatQ
 quoteBlockPat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,19 +89,29 @@ quoteBlockPat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiProgramPat `Generics.extQ` antiFunctionPat `Generics.extQ` antiIdentPat `Generics.extQ` antiBlockPat `Generics.extQ` antiStatementPat `Generics.extQ` antiExpPat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiProgramPat `Generics.extQ` antiFunctionPat `Generics.extQ` anti_List_IdentPat `Generics.extQ` antiBlockPat `Generics.extQ` anti_List_StatementPat `Generics.extQ` antiStatementPat `Generics.extQ` antiExpPat `Generics.extQ` antiIdentPat) expr
+
+antiIdentExp :: Ident -> Maybe (TH.Q TH.Exp )
+antiIdentExp ( Anti_Ident v) = Just $ TH.varE (TH.mkName v)
+antiIdentExp _ = Nothing
+
 
 antiExpExp :: Exp -> Maybe (TH.Q TH.Exp )
 antiExpExp ( Anti_Exp v) = Just $ TH.varE (TH.mkName v)
 antiExpExp _ = Nothing
 
 
-antiStatementExp :: [ Statement ] -> Maybe (TH.Q TH.Exp)
-antiStatementExp ((Anti_Statement v):rest) =
- let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` antiIdentExp `Generics.extQ` antiBlockExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp) rest
+antiStatementExp :: Statement -> Maybe (TH.Q TH.Exp )
+antiStatementExp ( Anti_Statement v) = Just $ TH.varE (TH.mkName v)
+antiStatementExp _ = Nothing
+
+
+anti_List_StatementExp :: [ Statement ] -> Maybe (TH.Q TH.Exp)
+anti_List_StatementExp ((Anti__List_Statement v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` anti_List_IdentExp `Generics.extQ` antiBlockExp `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp `Generics.extQ` antiIdentExp) rest
      lvar = TH.varE $ TH.mkName v
    in Just [| $lvar ++ $restExp |]
-antiStatementExp _ = Nothing
+anti_List_StatementExp _ = Nothing
 
 
 antiBlockExp :: Block -> Maybe (TH.Q TH.Exp )
@@ -109,12 +119,12 @@ antiBlockExp ( Anti_Block v) = Just $ TH.varE (TH.mkName v)
 antiBlockExp _ = Nothing
 
 
-antiIdentExp :: [ Ident ] -> Maybe (TH.Q TH.Exp)
-antiIdentExp ((Anti_Ident v):rest) =
- let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` antiIdentExp `Generics.extQ` antiBlockExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp) rest
+anti_List_IdentExp :: [ Ident ] -> Maybe (TH.Q TH.Exp)
+anti_List_IdentExp ((Anti__List_Ident v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiProgramExp `Generics.extQ` antiFunctionExp `Generics.extQ` anti_List_IdentExp `Generics.extQ` antiBlockExp `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiExpExp `Generics.extQ` antiIdentExp) rest
      lvar = TH.varE $ TH.mkName v
    in Just [| $lvar ++ $restExp |]
-antiIdentExp _ = Nothing
+anti_List_IdentExp _ = Nothing
 
 
 antiFunctionExp :: Function -> Maybe (TH.Q TH.Exp )
@@ -128,14 +138,24 @@ antiProgramExp _ = Nothing
 
 
 
+antiIdentPat :: Ident -> Maybe (TH.Q TH.Pat )
+antiIdentPat ( Anti_Ident v) = Just $ TH.varP (TH.mkName v)
+antiIdentPat _ = Nothing
+
+
 antiExpPat :: Exp -> Maybe (TH.Q TH.Pat )
 antiExpPat ( Anti_Exp v) = Just $ TH.varP (TH.mkName v)
 antiExpPat _ = Nothing
 
 
-antiStatementPat :: [ Statement ] -> Maybe (TH.Q TH.Pat)
-antiStatementPat [Anti_Statement v] = Just $ TH.varP (TH.mkName v)
+antiStatementPat :: Statement -> Maybe (TH.Q TH.Pat )
+antiStatementPat ( Anti_Statement v) = Just $ TH.varP (TH.mkName v)
 antiStatementPat _ = Nothing
+
+
+anti_List_StatementPat :: [ Statement ] -> Maybe (TH.Q TH.Pat)
+anti_List_StatementPat [Anti__List_Statement v] = Just $ TH.varP (TH.mkName v)
+anti_List_StatementPat _ = Nothing
 
 
 antiBlockPat :: Block -> Maybe (TH.Q TH.Pat )
@@ -143,9 +163,9 @@ antiBlockPat ( Anti_Block v) = Just $ TH.varP (TH.mkName v)
 antiBlockPat _ = Nothing
 
 
-antiIdentPat :: [ Ident ] -> Maybe (TH.Q TH.Pat)
-antiIdentPat [Anti_Ident v] = Just $ TH.varP (TH.mkName v)
-antiIdentPat _ = Nothing
+anti_List_IdentPat :: [ Ident ] -> Maybe (TH.Q TH.Pat)
+anti_List_IdentPat [Anti__List_Ident v] = Just $ TH.varP (TH.mkName v)
+anti_List_IdentPat _ = Nothing
 
 
 antiFunctionPat :: Function -> Maybe (TH.Q TH.Pat )

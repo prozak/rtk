@@ -77,6 +77,11 @@ main = do
           let stmts0 = [[blockItem| return 1 ; |]]
           in [program| int main ( ) { $stmts0 return 9 ; } |]
                == parse "int main() { return 1; return 9; }"
+      , check "scalar and list splices of BlockItem: { $blockItem1 $stmts0 }" $
+          let blockItem1 = [blockItem| int x ; |]
+              stmts0 = [[blockItem| return 1 ; |]]
+          in [program| int main ( ) { $blockItem1 $stmts0 } |]
+               == parse "int main() { int x; return 1; }"
       , check "quasi-quoted construction == parsed file" $
           [program| int main ( ) { return 42 ; } |]
             == parse "int main() {\n  // a comment\n  return 42; /* another */\n}\n"
@@ -153,8 +158,6 @@ main = do
           [statement| if ( 1 ) return 2 ; |]
             == If rtkNoPos (IntLit rtkNoPos 1) (Return rtkNoPos (IntLit rtkNoPos 2))
       , check "if/else pattern with SCALAR statement binders: $s1 / $s2" $
-          -- Statement left list position in stage 6 (BlockItem holds the
-          -- body now), so its antiquotes switched to the scalar shape
           case [statement| if ( 1 ) return 2 ; else return 3 ; |] of
             [statement| if ( $e ) $s1 else $s2 |] ->
               e == [exp| 1 |]

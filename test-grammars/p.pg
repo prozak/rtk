@@ -8,6 +8,8 @@ E = '0' | '1' | Id
                | '(' Op2 E E ')';
 Op1 = 'not' | 'shl1' | 'shr1' | 'shr4' | 'shr16' ;
 Op2 = 'and' | 'or' | 'xor' | 'plus' ;
+# List first, the opposite declaration order to Shape / Items in i14.pg.
+Ids = Id* ;
 Id = id;
 id = [a-z][a-z_0-9]* ;
 Ignore: ws = [ \t\n]+ ;

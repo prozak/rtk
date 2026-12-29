@@ -435,7 +435,7 @@ AdditiveOp : qq_AdditiveOp { Anti_AdditiveOp (tkVal_qq_AdditiveOp $1) } |
              tok__plus__78 { Ctr__AdditiveOp__0 (rtkPosOf $1) } |
              tok__minus__79 { Ctr__AdditiveOp__1 (rtkPosOf $1) }
 
-ListElem_AnnotationList14 : qq_AnnotationList { Anti_Annotation (tkVal_qq_AnnotationList $1) } |
+ListElem_AnnotationList14 : qq_AnnotationList { Anti__List_Annotation (tkVal_qq_AnnotationList $1) } |
                             Annotation { $1 }
 
 Annotation : qq_Annotation { Anti_Annotation (tkVal_qq_Annotation $1) } |
@@ -457,7 +457,7 @@ AnnotationList : {- empty -} { [] } |
 AnnotationTypeElement : qq_AnnotationTypeElement { Anti_AnnotationTypeElement (tkVal_qq_AnnotationTypeElement $1) } |
                         FieldDeclaration { Ctr__AnnotationTypeElement__0 (rtkPosOf $1) $1 }
 
-ListElem_AnnotationTypeElementList24 : qq_AnnotationTypeElementList { Anti_AnnotationTypeElement (tkVal_qq_AnnotationTypeElementList $1) } |
+ListElem_AnnotationTypeElementList24 : qq_AnnotationTypeElementList { Anti__List_AnnotationTypeElement (tkVal_qq_AnnotationTypeElementList $1) } |
                                        AnnotationTypeElement { $1 }
 
 AnnotationTypeElementList : {- empty -} { [] } |
@@ -630,7 +630,7 @@ FieldDeclaration : qq_FieldDeclaration { Anti_FieldDeclaration (tkVal_qq_FieldDe
                    OptDocComment ModifierList Rule_36 { Ctr__FieldDeclaration__0 (rtkPosOf $1) $1 (reverse $2) $3 } |
                    tok__semi__1 { Ctr__FieldDeclaration__1 (rtkPosOf $1) }
 
-ListElem_FieldDeclarationList20 : qq_FieldDeclarationList { Anti_FieldDeclaration (tkVal_qq_FieldDeclarationList $1) } |
+ListElem_FieldDeclarationList20 : qq_FieldDeclarationList { Anti__List_FieldDeclaration (tkVal_qq_FieldDeclarationList $1) } |
                                   FieldDeclaration { $1 }
 
 FieldDeclarationList : {- empty -} { [] } |
@@ -667,7 +667,7 @@ ImportName : qq_ImportName { Anti_ImportName (tkVal_qq_ImportName $1) } |
 ImportStatement : qq_ImportStatement { Anti_ImportStatement (tkVal_qq_ImportStatement $1) } |
                   tok_import_2 Rule_3 ImportName tok__semi__1 { Ctr__ImportStatement__0 (rtkPosOf $1) $2 $3 }
 
-ListElem_ImportList1 : qq_ImportList { Anti_ImportStatement (tkVal_qq_ImportList $1) } |
+ListElem_ImportList1 : qq_ImportList { Anti__List_ImportStatement (tkVal_qq_ImportList $1) } |
                        ImportStatement { $1 }
 
 InterfaceDeclaration : qq_InterfaceDeclaration { Anti_InterfaceDeclaration (tkVal_qq_InterfaceDeclaration $1) } |
@@ -842,7 +842,7 @@ Rule_109 : tok__symbol__69 Type { Ctr__Rule_109__0 (rtkPosOf $1) $2 }
 Rule_11 : {- empty -} { [] } |
           Rule_11 Rule_12 { $2 : $1 }
 
-ListElem_CompoundNameTail111 : qq_CompoundNameTail { Anti_Rule_110 (tkVal_qq_CompoundNameTail $1) } |
+ListElem_CompoundNameTail111 : qq_CompoundNameTail { Anti__List_Rule_110 (tkVal_qq_CompoundNameTail $1) } |
                                Rule_110 { $1 }
 
 Rule_110 : tok__dot__4 id { Ctr__Rule_110__1 (rtkPosOf $1) (tkVal_id $2) }
@@ -852,7 +852,7 @@ Rule_12 : tok__coma__9 ElementValue { Ctr__Rule_12__0 (rtkPosOf $1) $2 }
 Rule_13 : { Ctr__Rule_13__0 rtkNoPos } |
           tok__coma__9 { Ctr__Rule_13__1 (rtkPosOf $1) }
 
-ListElem_ModifierList16 : qq_ModifierList { Anti_Rule_15 (tkVal_qq_ModifierList $1) } |
+ListElem_ModifierList16 : qq_ModifierList { Anti__List_Rule_15 (tkVal_qq_ModifierList $1) } |
                           Rule_15 { $1 }
 
 Rule_15 : Modifier { Ctr__Rule_15__1 (rtkPosOf $1) $1 } |
@@ -914,12 +914,12 @@ Rule_36 : MemberDeclaration { Ctr__Rule_36__0 (rtkPosOf $1) $1 } |
           TypeDeclRest { Ctr__Rule_36__1 (rtkPosOf $1) $1 } |
           StaticInitializer { Ctr__Rule_36__2 (rtkPosOf $1) $1 }
 
-ListElem_Dims38 : qq_Dims { Anti_Rule_37 (tkVal_qq_Dims $1) } |
+ListElem_Dims38 : qq_Dims { Anti__List_Rule_37 (tkVal_qq_Dims $1) } |
                   Rule_37 { $1 }
 
 Rule_37 : tok__sq_bkt_l__18 tok__sq_bkt_r__19 { Ctr__Rule_37__1 (rtkPosOf $1) }
 
-ListElem_NonEmptyDims40 : qq_NonEmptyDims { Anti_Rule_39 (tkVal_qq_NonEmptyDims $1) } |
+ListElem_NonEmptyDims40 : qq_NonEmptyDims { Anti__List_Rule_39 (tkVal_qq_NonEmptyDims $1) } |
                           Rule_39 { $1 }
 
 Rule_39 : tok__sq_bkt_l__18 tok__sq_bkt_r__19 { Ctr__Rule_39__1 (rtkPosOf $1) }
@@ -954,7 +954,7 @@ Rule_49 : tok_default_30 Expression { Ctr__Rule_49__0 (rtkPosOf $1) $2 }
 
 Rule_5 : tok__lparen__7 Rule_6 tok__rparen__8 { Ctr__Rule_5__0 (rtkPosOf $1) $2 }
 
-ListElem_MoreVariableDeclarators51 : qq_MoreVariableDeclarators { Anti_Rule_50 (tkVal_qq_MoreVariableDeclarators $1) } |
+ListElem_MoreVariableDeclarators51 : qq_MoreVariableDeclarators { Anti__List_Rule_50 (tkVal_qq_MoreVariableDeclarators $1) } |
                                      Rule_50 { $1 }
 
 Rule_50 : tok__coma__9 VariableDeclarator { Ctr__Rule_50__1 (rtkPosOf $1) $2 }
@@ -964,7 +964,7 @@ Rule_52 : {- empty -} { [] } |
 
 Rule_53 : tok__coma__9 VariableDeclarator { Ctr__Rule_53__0 (rtkPosOf $1) $2 }
 
-ListElem_LocalModifierList155 : qq_LocalModifierList1 { Anti_Rule_54 (tkVal_qq_LocalModifierList1 $1) } |
+ListElem_LocalModifierList155 : qq_LocalModifierList1 { Anti__List_Rule_54 (tkVal_qq_LocalModifierList1 $1) } |
                                 Rule_54 { $1 }
 
 Rule_54 : tok_final_31 { Ctr__Rule_54__1 (rtkPosOf $1) } |
@@ -990,7 +990,7 @@ Rule_61 : {- empty -} { [] } |
 
 Rule_62 : tok__coma__9 Parameter { Ctr__Rule_62__0 (rtkPosOf $1) $2 }
 
-ListElem_ParamModifierList64 : qq_ParamModifierList { Anti_Rule_63 (tkVal_qq_ParamModifierList $1) } |
+ListElem_ParamModifierList64 : qq_ParamModifierList { Anti__List_Rule_63 (tkVal_qq_ParamModifierList $1) } |
                                Rule_63 { $1 }
 
 Rule_63 : tok_final_31 { Ctr__Rule_63__1 (rtkPosOf $1) } |
@@ -1021,7 +1021,7 @@ Rule_72 : VariableDeclaration { Ctr__Rule_72__0 (rtkPosOf $1) $1 } |
 Rule_73 : { Ctr__Rule_73__0 rtkNoPos } |
           ForUpdateList { Ctr__Rule_73__1 (rtkPosOf $1) $1 }
 
-ListElem_CatchList75 : qq_CatchList { Anti_Rule_74 (tkVal_qq_CatchList $1) } |
+ListElem_CatchList75 : qq_CatchList { Anti__List_Rule_74 (tkVal_qq_CatchList $1) } |
                        Rule_74 { $1 }
 
 Rule_74 : tok_catch_47 tok__lparen__7 CatchParameter tok__rparen__8 StatementBlock { Ctr__Rule_74__1 (rtkPosOf $1) $3 $5 }
@@ -1046,7 +1046,7 @@ Rule_81 : tok__semi__1 Resource { Ctr__Rule_81__0 (rtkPosOf $1) $2 }
 Rule_82 : { Ctr__Rule_82__0 rtkNoPos } |
           tok__semi__1 { Ctr__Rule_82__1 (rtkPosOf $1) }
 
-ListElem_SwitchCaseList84 : qq_SwitchCaseList { Anti_Rule_83 (tkVal_qq_SwitchCaseList $1) } |
+ListElem_SwitchCaseList84 : qq_SwitchCaseList { Anti__List_Rule_83 (tkVal_qq_SwitchCaseList $1) } |
                             Rule_83 { $1 }
 
 Rule_83 : tok_case_51 Expression tok__colon__37 { Ctr__Rule_83__1 (rtkPosOf $1) $2 } |
@@ -1088,7 +1088,7 @@ Rule_95 : tok__symbol__11 FieldDeclarationList tok__symbol__12 { Ctr__Rule_95__0
 Rule_96 : { Ctr__Rule_96__0 rtkNoPos } |
           NonEmptyDims { Ctr__Rule_96__1 (rtkPosOf (reverse $1)) (reverse $1) }
 
-ListElem_DimExprs98 : qq_DimExprs { Anti_Rule_97 (tkVal_qq_DimExprs $1) } |
+ListElem_DimExprs98 : qq_DimExprs { Anti__List_Rule_97 (tkVal_qq_DimExprs $1) } |
                       Rule_97 { $1 }
 
 Rule_97 : tok__sq_bkt_l__18 Expression tok__sq_bkt_r__19 { Ctr__Rule_97__1 (rtkPosOf $1) $2 }
@@ -1121,7 +1121,7 @@ Statement : qq_Statement { Anti_Statement (tkVal_qq_Statement $1) } |
             tok_this_41 tok__lparen__7 Arglist tok__rparen__8 tok__semi__1 { Ctr__Statement__17 (rtkPosOf $1) $3 } |
             tok__semi__1 { Ctr__Statement__18 (rtkPosOf $1) }
 
-ListElem_StatementList66 : qq_StatementList { Anti_Statement (tkVal_qq_StatementList $1) } |
+ListElem_StatementList66 : qq_StatementList { Anti__List_Statement (tkVal_qq_StatementList $1) } |
                            Statement { $1 }
 
 StatementBlock : qq_StatementBlock { Anti_StatementBlock (tkVal_qq_StatementBlock $1) } |
@@ -1165,7 +1165,7 @@ TypeDeclRest : qq_TypeDeclRest { Anti_TypeDeclRest (tkVal_qq_TypeDeclRest $1) } 
                EnumDeclaration { Ctr__TypeDeclRest__2 (rtkPosOf $1) $1 } |
                AnnotationDeclaration { Ctr__TypeDeclRest__3 (rtkPosOf $1) $1 }
 
-ListElem_TypeDeclarationList0 : qq_TypeDeclarationList { Anti_TypeDeclaration (tkVal_qq_TypeDeclarationList $1) } |
+ListElem_TypeDeclarationList0 : qq_TypeDeclarationList { Anti__List_TypeDeclaration (tkVal_qq_TypeDeclarationList $1) } |
                                 TypeDeclaration { $1 }
 
 TypeDeclaration : qq_TypeDeclaration { Anti_TypeDeclaration (tkVal_qq_TypeDeclaration $1) } |
@@ -2107,10 +2107,12 @@ instance RtkPosOf AdditiveOp where
     rtkPosOf (Anti_AdditiveOp _) = rtkNoPos
     rtkPosOf (Ctr__AdditiveOp__0 p) = p
     rtkPosOf (Ctr__AdditiveOp__1 p) = p
-data Annotation = Anti_Annotation String |
+data Annotation = Anti__List_Annotation String |
+                  Anti_Annotation String |
                   Ctr__Annotation__1 RtkPos CompoundName Rule_4
                   deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Annotation where
+    rtkPosOf (Anti__List_Annotation _) = rtkNoPos
     rtkPosOf (Anti_Annotation _) = rtkNoPos
     rtkPosOf (Ctr__Annotation__1 p _ _) = p
 data AnnotationArguments = Anti_AnnotationArguments String |
@@ -2135,11 +2137,13 @@ instance RtkPosOf AnnotationElement where
     rtkPosOf (Ctr__AnnotationElement__1 p _) = p
 type AnnotationList = [Annotation]
 data AnnotationTypeElement = Anti_AnnotationTypeElement String |
-                             Ctr__AnnotationTypeElement__0 RtkPos FieldDeclaration
+                             Ctr__AnnotationTypeElement__0 RtkPos FieldDeclaration |
+                             Anti__List_AnnotationTypeElement String
                              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf AnnotationTypeElement where
     rtkPosOf (Anti_AnnotationTypeElement _) = rtkNoPos
     rtkPosOf (Ctr__AnnotationTypeElement__0 p _) = p
+    rtkPosOf (Anti__List_AnnotationTypeElement _) = rtkNoPos
 type AnnotationTypeElementList = [AnnotationTypeElement]
 data Arglist = Anti_Arglist String |
                Ctr__Arglist__0 RtkPos |
@@ -2415,12 +2419,14 @@ instance RtkPosOf ExtendsList where
     rtkPosOf (Ctr__ExtendsList__0 p _ _) = p
 data FieldDeclaration = Anti_FieldDeclaration String |
                         Ctr__FieldDeclaration__0 RtkPos OptDocComment ModifierList Rule_36 |
-                        Ctr__FieldDeclaration__1 RtkPos
+                        Ctr__FieldDeclaration__1 RtkPos |
+                        Anti__List_FieldDeclaration String
                         deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf FieldDeclaration where
     rtkPosOf (Anti_FieldDeclaration _) = rtkNoPos
     rtkPosOf (Ctr__FieldDeclaration__0 p _ _ _) = p
     rtkPosOf (Ctr__FieldDeclaration__1 p) = p
+    rtkPosOf (Anti__List_FieldDeclaration _) = rtkNoPos
 type FieldDeclarationList = [FieldDeclaration]
 data ForEachHeader = Anti_ForEachHeader String |
                      Ctr__ForEachHeader__0 RtkPos Type String Expression |
@@ -2474,11 +2480,13 @@ instance RtkPosOf ImportName where
     rtkPosOf (Ctr__ImportName__0 p _) = p
     rtkPosOf (Ctr__ImportName__1 p _) = p
 data ImportStatement = Anti_ImportStatement String |
-                       Ctr__ImportStatement__0 RtkPos Rule_3 ImportName
+                       Ctr__ImportStatement__0 RtkPos Rule_3 ImportName |
+                       Anti__List_ImportStatement String
                        deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf ImportStatement where
     rtkPosOf (Anti_ImportStatement _) = rtkNoPos
     rtkPosOf (Ctr__ImportStatement__0 p _ _) = p
+    rtkPosOf (Anti__List_ImportStatement _) = rtkNoPos
 data InterfaceDeclaration = Anti_InterfaceDeclaration String |
                             Ctr__InterfaceDeclaration__0 RtkPos String TypeParameters Rule_23 FieldDeclarationList
                             deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
@@ -2773,11 +2781,11 @@ data Rule_109 = Ctr__Rule_109__0 RtkPos Type
 instance RtkPosOf Rule_109 where
     rtkPosOf (Ctr__Rule_109__0 p _) = p
 type Rule_11 = [Rule_12]
-data Rule_110 = Anti_Rule_110 String |
+data Rule_110 = Anti__List_Rule_110 String |
                 Ctr__Rule_110__1 RtkPos String
                 deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_110 where
-    rtkPosOf (Anti_Rule_110 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_110 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_110__1 p _) = p
 data Rule_12 = Ctr__Rule_12__0 RtkPos ElementValue
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
@@ -2789,12 +2797,12 @@ data Rule_13 = Ctr__Rule_13__0 RtkPos |
 instance RtkPosOf Rule_13 where
     rtkPosOf (Ctr__Rule_13__0 p) = p
     rtkPosOf (Ctr__Rule_13__1 p) = p
-data Rule_15 = Anti_Rule_15 String |
+data Rule_15 = Anti__List_Rule_15 String |
                Ctr__Rule_15__1 RtkPos Modifier |
                Ctr__Rule_15__2 RtkPos Annotation
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_15 where
-    rtkPosOf (Anti_Rule_15 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_15 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_15__1 p _) = p
     rtkPosOf (Ctr__Rule_15__2 p _) = p
 type Rule_17 = [Rule_18]
@@ -2894,17 +2902,17 @@ instance RtkPosOf Rule_36 where
     rtkPosOf (Ctr__Rule_36__0 p _) = p
     rtkPosOf (Ctr__Rule_36__1 p _) = p
     rtkPosOf (Ctr__Rule_36__2 p _) = p
-data Rule_37 = Anti_Rule_37 String |
+data Rule_37 = Anti__List_Rule_37 String |
                Ctr__Rule_37__1 RtkPos
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_37 where
-    rtkPosOf (Anti_Rule_37 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_37 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_37__1 p) = p
-data Rule_39 = Anti_Rule_39 String |
+data Rule_39 = Anti__List_Rule_39 String |
                Ctr__Rule_39__1 RtkPos
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_39 where
-    rtkPosOf (Anti_Rule_39 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_39 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_39__1 p) = p
 data Rule_4 = Ctr__Rule_4__0 RtkPos |
               Ctr__Rule_4__1 RtkPos Rule_5
@@ -2961,23 +2969,23 @@ data Rule_5 = Ctr__Rule_5__0 RtkPos Rule_6
               deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_5 where
     rtkPosOf (Ctr__Rule_5__0 p _) = p
-data Rule_50 = Anti_Rule_50 String |
+data Rule_50 = Anti__List_Rule_50 String |
                Ctr__Rule_50__1 RtkPos VariableDeclarator
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_50 where
-    rtkPosOf (Anti_Rule_50 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_50 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_50__1 p _) = p
 type Rule_52 = [Rule_53]
 data Rule_53 = Ctr__Rule_53__0 RtkPos VariableDeclarator
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_53 where
     rtkPosOf (Ctr__Rule_53__0 p _) = p
-data Rule_54 = Anti_Rule_54 String |
+data Rule_54 = Anti__List_Rule_54 String |
                Ctr__Rule_54__1 RtkPos |
                Ctr__Rule_54__2 RtkPos Annotation
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_54 where
-    rtkPosOf (Anti_Rule_54 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_54 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_54__1 p) = p
     rtkPosOf (Ctr__Rule_54__2 p _) = p
 data Rule_56 = Ctr__Rule_56__0 RtkPos VariableInitializer
@@ -3010,12 +3018,12 @@ data Rule_62 = Ctr__Rule_62__0 RtkPos Parameter
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_62 where
     rtkPosOf (Ctr__Rule_62__0 p _) = p
-data Rule_63 = Anti_Rule_63 String |
+data Rule_63 = Anti__List_Rule_63 String |
                Ctr__Rule_63__1 RtkPos |
                Ctr__Rule_63__2 RtkPos Annotation
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_63 where
-    rtkPosOf (Anti_Rule_63 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_63 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_63__1 p) = p
     rtkPosOf (Ctr__Rule_63__2 p _) = p
 data Rule_65 = Ctr__Rule_65__0 RtkPos |
@@ -3058,11 +3066,11 @@ data Rule_73 = Ctr__Rule_73__0 RtkPos |
 instance RtkPosOf Rule_73 where
     rtkPosOf (Ctr__Rule_73__0 p) = p
     rtkPosOf (Ctr__Rule_73__1 p _) = p
-data Rule_74 = Anti_Rule_74 String |
+data Rule_74 = Anti__List_Rule_74 String |
                Ctr__Rule_74__1 RtkPos CatchParameter StatementBlock
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_74 where
-    rtkPosOf (Anti_Rule_74 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_74 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_74__1 p _ _) = p
 type Rule_76 = [Rule_77]
 data Rule_77 = Ctr__Rule_77__0 RtkPos Type
@@ -3094,13 +3102,13 @@ data Rule_82 = Ctr__Rule_82__0 RtkPos |
 instance RtkPosOf Rule_82 where
     rtkPosOf (Ctr__Rule_82__0 p) = p
     rtkPosOf (Ctr__Rule_82__1 p) = p
-data Rule_83 = Anti_Rule_83 String |
+data Rule_83 = Anti__List_Rule_83 String |
                Ctr__Rule_83__1 RtkPos Expression |
                Ctr__Rule_83__2 RtkPos |
                Ctr__Rule_83__3 RtkPos Statement
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_83 where
-    rtkPosOf (Anti_Rule_83 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_83 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_83__1 p _) = p
     rtkPosOf (Ctr__Rule_83__2 p) = p
     rtkPosOf (Ctr__Rule_83__3 p _) = p
@@ -3169,11 +3177,11 @@ data Rule_96 = Ctr__Rule_96__0 RtkPos |
 instance RtkPosOf Rule_96 where
     rtkPosOf (Ctr__Rule_96__0 p) = p
     rtkPosOf (Ctr__Rule_96__1 p _) = p
-data Rule_97 = Anti_Rule_97 String |
+data Rule_97 = Anti__List_Rule_97 String |
                Ctr__Rule_97__1 RtkPos Expression
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_97 where
-    rtkPosOf (Anti_Rule_97 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_97 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_97__1 p _) = p
 data Rule_99 = Ctr__Rule_99__0 RtkPos Expression Rule_100
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
@@ -3208,7 +3216,8 @@ data Statement = Anti_Statement String |
                  Ctr__Statement__15 RtkPos OptId |
                  Ctr__Statement__16 RtkPos Arglist |
                  Ctr__Statement__17 RtkPos Arglist |
-                 Ctr__Statement__18 RtkPos
+                 Ctr__Statement__18 RtkPos |
+                 Anti__List_Statement String
                  deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Statement where
     rtkPosOf (Anti_Statement _) = rtkNoPos
@@ -3231,6 +3240,7 @@ instance RtkPosOf Statement where
     rtkPosOf (Ctr__Statement__16 p _) = p
     rtkPosOf (Ctr__Statement__17 p _) = p
     rtkPosOf (Ctr__Statement__18 p) = p
+    rtkPosOf (Anti__List_Statement _) = rtkNoPos
 data StatementBlock = Anti_StatementBlock String |
                       Ctr__StatementBlock__0 RtkPos StatementList
                       deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
@@ -3303,10 +3313,12 @@ instance RtkPosOf TypeDeclRest where
     rtkPosOf (Ctr__TypeDeclRest__1 p _) = p
     rtkPosOf (Ctr__TypeDeclRest__2 p _) = p
     rtkPosOf (Ctr__TypeDeclRest__3 p _) = p
-data TypeDeclaration = Anti_TypeDeclaration String |
+data TypeDeclaration = Anti__List_TypeDeclaration String |
+                       Anti_TypeDeclaration String |
                        Ctr__TypeDeclaration__1 RtkPos OptDocComment ModifierList TypeDeclRest
                        deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf TypeDeclaration where
+    rtkPosOf (Anti__List_TypeDeclaration _) = rtkNoPos
     rtkPosOf (Anti_TypeDeclaration _) = rtkNoPos
     rtkPosOf (Ctr__TypeDeclaration__1 p _ _ _) = p
 type TypeDeclarationList = [TypeDeclaration]

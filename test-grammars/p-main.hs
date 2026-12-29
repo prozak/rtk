@@ -57,4 +57,11 @@ main = do
   unless (shadowed == e1) $ do
     putStrLn $ "shadowing broken: " ++ show shadowed
     exitFailure
+  -- Ids is declared before Id. The same type must support both $id1
+  -- and a whole-list binder, even when the list has just one element.
+  let ids0 = [ids| y z |]
+  [ids| $ids1 |] <- return [ids| $id1 $ids0 |]
+  unless (ids1 == id1 : ids0 && [ids| $id1 |] == [id1]) $ do
+    putStrLn "scalar and list splices of Id did not round-trip"
+    exitFailure
   putStrLn "P quasi-quotation tests: PASS"

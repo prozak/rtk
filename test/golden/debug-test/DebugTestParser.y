@@ -92,13 +92,13 @@ Statement : qq_Statement { Anti_Statement (tkVal_qq_Statement $1) } |
             WhileLoop { Ctr__Statement__2 (rtkPosOf $1) $1 } |
             Block { Ctr__Statement__3 (rtkPosOf $1) $1 }
 
-ListElem_Program0 : qq_Program { Anti_Statement (tkVal_qq_Program $1) } |
+ListElem_Program0 : qq_Program { Anti__List_Statement (tkVal_qq_Program $1) } |
                     Statement { $1 }
 
 Term : qq_Term { Anti_Term (tkVal_qq_Term $1) } |
        Factor Rule_4 { Ctr__Term__0 (rtkPosOf $1) $1 (reverse $2) }
 
-ListElem_UnusedRule28 : qq_UnusedRule2 { Anti_UnusedRule1 (tkVal_qq_UnusedRule2 $1) } |
+ListElem_UnusedRule28 : qq_UnusedRule2 { Anti__List_UnusedRule1 (tkVal_qq_UnusedRule2 $1) } |
                         UnusedRule1 { $1 }
 
 UnusedRule1 : qq_UnusedRule1 { Anti_UnusedRule1 (tkVal_qq_UnusedRule1 $1) } |
@@ -282,7 +282,8 @@ data Statement = Anti_Statement String |
                  Ctr__Statement__0 RtkPos Assignment |
                  Ctr__Statement__1 RtkPos IfStatement |
                  Ctr__Statement__2 RtkPos WhileLoop |
-                 Ctr__Statement__3 RtkPos Block
+                 Ctr__Statement__3 RtkPos Block |
+                 Anti__List_Statement String
                  deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Statement where
     rtkPosOf (Anti_Statement _) = rtkNoPos
@@ -290,16 +291,19 @@ instance RtkPosOf Statement where
     rtkPosOf (Ctr__Statement__1 p _) = p
     rtkPosOf (Ctr__Statement__2 p _) = p
     rtkPosOf (Ctr__Statement__3 p _) = p
+    rtkPosOf (Anti__List_Statement _) = rtkNoPos
 data Term = Anti_Term String |
             Ctr__Term__0 RtkPos Factor Rule_4
             deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Term where
     rtkPosOf (Anti_Term _) = rtkNoPos
     rtkPosOf (Ctr__Term__0 p _ _) = p
-data UnusedRule1 = Anti_UnusedRule1 String |
+data UnusedRule1 = Anti__List_UnusedRule1 String |
+                   Anti_UnusedRule1 String |
                    Ctr__UnusedRule1__1 RtkPos String
                    deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf UnusedRule1 where
+    rtkPosOf (Anti__List_UnusedRule1 _) = rtkNoPos
     rtkPosOf (Anti_UnusedRule1 _) = rtkNoPos
     rtkPosOf (Ctr__UnusedRule1__1 p _) = p
 type UnusedRule2 = [UnusedRule1]

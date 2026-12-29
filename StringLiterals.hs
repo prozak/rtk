@@ -75,6 +75,7 @@ normalizeClause c = return c
 
 normalizeRule :: GP.Rule -> StringLiteralsNormalization GP.Rule
 normalizeRule r@GP.Anti_Rule{}               = return r
+normalizeRule r@GP.Anti__List_Rule{}         = return r
 normalizeRule r | isLexicalRule (ruleName r) = return r
 normalizeRule (GP.RuleWithOptions p opts r)  = GP.RuleWithOptions p opts <$> normalizeRule r
 normalizeRule (GP.RuleSimple p n c)          = GP.RuleSimple p n <$> normalizeClauseTree c

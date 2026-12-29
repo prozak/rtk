@@ -20,9 +20,6 @@ grammar 'Asm';
 
 Asm = AsmUnit: AsmItems ;
 
-# AsmItems must be normalized BEFORE AsmItem: RTK allows one anti-quote shape
-# per AST type (scalar or list), and we want the list shape for AsmItem
-# ($items :: [AsmItem]).
 @shortcuts(items)
 AsmItems = AsmItem* ;
 

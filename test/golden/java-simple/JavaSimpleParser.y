@@ -70,7 +70,7 @@ CompoundName : qq_CompoundName { Anti_CompoundName (tkVal_qq_CompoundName $1) } 
 Field : qq_Field { Anti_Field (tkVal_qq_Field $1) } |
         Type id tok__semi__1 { Ctr__Field__0 (rtkPosOf $1) $1 (tkVal_id $2) }
 
-ListElem_FieldList3 : qq_FieldList { Anti_Field (tkVal_qq_FieldList $1) } |
+ListElem_FieldList3 : qq_FieldList { Anti__List_Field (tkVal_qq_FieldList $1) } |
                       Field { $1 }
 
 FieldList : {- empty -} { [] } |
@@ -231,11 +231,13 @@ instance RtkPosOf CompoundName where
     rtkPosOf (Ctr__CompoundName__0 p _) = p
     rtkPosOf (Ctr__CompoundName__1 p _ _) = p
 data Field = Anti_Field String |
-             Ctr__Field__0 RtkPos Type String
+             Ctr__Field__0 RtkPos Type String |
+             Anti__List_Field String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Field where
     rtkPosOf (Anti_Field _) = rtkNoPos
     rtkPosOf (Ctr__Field__0 p _ _) = p
+    rtkPosOf (Anti__List_Field _) = rtkNoPos
 type FieldList = [Field]
 data Package = Anti_Package String |
                Ctr__Package__0 RtkPos CompoundName

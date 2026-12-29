@@ -71,7 +71,7 @@ Function : qq_Function { Anti_Function (tkVal_qq_Function $1) } |
 Ident : qq_Ident { Anti_Ident (tkVal_qq_Ident $1) } |
         id { Name (rtkPosOf $1) (tkVal_id $1) }
 
-ListElem_ParamList0 : qq_ParamList { Anti_Ident (tkVal_qq_ParamList $1) } |
+ListElem_ParamList0 : qq_ParamList { Anti__List_Ident (tkVal_qq_ParamList $1) } |
                       Ident { $1 }
 
 ParamList__plus_list_ : ListElem_ParamList0 { [$1] } |
@@ -85,7 +85,7 @@ Statement : qq_Statement { Anti_Statement (tkVal_qq_Statement $1) } |
             tok_return_8 Exp tok__semi__7 { Return (rtkPosOf $1) $2 } |
             Block { Nested (rtkPosOf $1) $1 }
 
-ListElem_StatementList1 : qq_StatementList { Anti_Statement (tkVal_qq_StatementList $1) } |
+ListElem_StatementList1 : qq_StatementList { Anti__List_Statement (tkVal_qq_StatementList $1) } |
                           Statement { $1 }
 
 StatementList : {- empty -} { [] } |
@@ -234,21 +234,25 @@ instance RtkPosOf Function where
     rtkPosOf (Anti_Function _) = rtkNoPos
     rtkPosOf (Func p _ _ _) = p
 data Ident = Anti_Ident String |
-             Name RtkPos String
+             Name RtkPos String |
+             Anti__List_Ident String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Ident where
     rtkPosOf (Anti_Ident _) = rtkNoPos
     rtkPosOf (Name p _) = p
+    rtkPosOf (Anti__List_Ident _) = rtkNoPos
 type ParamList = [Ident]
 data Statement = Anti_Statement String |
                  Assign RtkPos Ident Exp |
                  Return RtkPos Exp |
-                 Nested RtkPos Block
+                 Nested RtkPos Block |
+                 Anti__List_Statement String
                  deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Statement where
     rtkPosOf (Anti_Statement _) = rtkNoPos
     rtkPosOf (Assign p _ _) = p
     rtkPosOf (Return p _) = p
     rtkPosOf (Nested p _) = p
+    rtkPosOf (Anti__List_Statement _) = rtkNoPos
 type StatementList = [Statement]
 }

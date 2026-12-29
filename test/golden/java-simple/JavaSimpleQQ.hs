@@ -81,7 +81,7 @@ quoteJavaSimpleExp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiJavaSimpleExp `Generics.extQ` antiCompilationUnitExp `Generics.extQ` antiPackageExp `Generics.extQ` antiClassDeclarationExp `Generics.extQ` antiFieldExp `Generics.extQ` antiTypeExp `Generics.extQ` antiCompoundNameExp) expr
+  dataToExpQ (const Nothing `Generics.extQ` antiJavaSimpleExp `Generics.extQ` antiCompilationUnitExp `Generics.extQ` antiPackageExp `Generics.extQ` antiClassDeclarationExp `Generics.extQ` anti_List_FieldExp `Generics.extQ` antiFieldExp `Generics.extQ` antiTypeExp `Generics.extQ` antiCompoundNameExp) expr
 quoteJavaSimplePat :: Data.Data a => String -> (JavaSimple -> a) -> String -> TH.PatQ
 quoteJavaSimplePat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,7 +89,7 @@ quoteJavaSimplePat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiJavaSimplePat `Generics.extQ` antiCompilationUnitPat `Generics.extQ` antiPackagePat `Generics.extQ` antiClassDeclarationPat `Generics.extQ` antiFieldPat `Generics.extQ` antiTypePat `Generics.extQ` antiCompoundNamePat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiJavaSimplePat `Generics.extQ` antiCompilationUnitPat `Generics.extQ` antiPackagePat `Generics.extQ` antiClassDeclarationPat `Generics.extQ` anti_List_FieldPat `Generics.extQ` antiFieldPat `Generics.extQ` antiTypePat `Generics.extQ` antiCompoundNamePat) expr
 
 antiCompoundNameExp :: CompoundName -> Maybe (TH.Q TH.Exp )
 antiCompoundNameExp ( Anti_CompoundName v) = Just $ TH.varE (TH.mkName v)
@@ -101,12 +101,17 @@ antiTypeExp ( Anti_Type v) = Just $ TH.varE (TH.mkName v)
 antiTypeExp _ = Nothing
 
 
-antiFieldExp :: [ Field ] -> Maybe (TH.Q TH.Exp)
-antiFieldExp ((Anti_Field v):rest) =
- let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiJavaSimpleExp `Generics.extQ` antiCompilationUnitExp `Generics.extQ` antiPackageExp `Generics.extQ` antiClassDeclarationExp `Generics.extQ` antiFieldExp `Generics.extQ` antiTypeExp `Generics.extQ` antiCompoundNameExp) rest
+antiFieldExp :: Field -> Maybe (TH.Q TH.Exp )
+antiFieldExp ( Anti_Field v) = Just $ TH.varE (TH.mkName v)
+antiFieldExp _ = Nothing
+
+
+anti_List_FieldExp :: [ Field ] -> Maybe (TH.Q TH.Exp)
+anti_List_FieldExp ((Anti__List_Field v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiJavaSimpleExp `Generics.extQ` antiCompilationUnitExp `Generics.extQ` antiPackageExp `Generics.extQ` antiClassDeclarationExp `Generics.extQ` anti_List_FieldExp `Generics.extQ` antiFieldExp `Generics.extQ` antiTypeExp `Generics.extQ` antiCompoundNameExp) rest
      lvar = TH.varE $ TH.mkName v
    in Just [| $lvar ++ $restExp |]
-antiFieldExp _ = Nothing
+anti_List_FieldExp _ = Nothing
 
 
 antiClassDeclarationExp :: ClassDeclaration -> Maybe (TH.Q TH.Exp )
@@ -140,9 +145,14 @@ antiTypePat ( Anti_Type v) = Just $ TH.varP (TH.mkName v)
 antiTypePat _ = Nothing
 
 
-antiFieldPat :: [ Field ] -> Maybe (TH.Q TH.Pat)
-antiFieldPat [Anti_Field v] = Just $ TH.varP (TH.mkName v)
+antiFieldPat :: Field -> Maybe (TH.Q TH.Pat )
+antiFieldPat ( Anti_Field v) = Just $ TH.varP (TH.mkName v)
 antiFieldPat _ = Nothing
+
+
+anti_List_FieldPat :: [ Field ] -> Maybe (TH.Q TH.Pat)
+anti_List_FieldPat [Anti__List_Field v] = Just $ TH.varP (TH.mkName v)
+anti_List_FieldPat _ = Nothing
 
 
 antiClassDeclarationPat :: ClassDeclaration -> Maybe (TH.Q TH.Pat )

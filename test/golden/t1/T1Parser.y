@@ -59,19 +59,19 @@ A : tok_A_dummy_17 A tok_A_dummy_17 { Ctr__A__0 (rtkPosOf $1) $2 } |
 A : qq_A { Anti_A (tkVal_qq_A $1) } |
     tok_a_0 { Ctr__A__11 (rtkPosOf $1) }
 
-ListElem_F54 : qq_F5 { Anti_A (tkVal_qq_F5 $1) } |
+ListElem_F54 : qq_F5 { Anti__List_A (tkVal_qq_F5 $1) } |
                A { $1 }
 
-ListElem_F33 : qq_F3 { Anti_A (tkVal_qq_F3 $1) } |
+ListElem_F33 : qq_F3 { Anti__List_A (tkVal_qq_F3 $1) } |
                A { $1 }
 
-ListElem_F22 : qq_F2 { Anti_A (tkVal_qq_F2 $1) } |
+ListElem_F22 : qq_F2 { Anti__List_A (tkVal_qq_F2 $1) } |
                A { $1 }
 
-ListElem_F11 : qq_F1 { Anti_A (tkVal_qq_F1 $1) } |
+ListElem_F11 : qq_F1 { Anti__List_A (tkVal_qq_F1 $1) } |
                A { $1 }
 
-ListElem_C0 : qq_C { Anti_A (tkVal_qq_C $1) } |
+ListElem_C0 : qq_C { Anti__List_A (tkVal_qq_C $1) } |
               A { $1 }
 
 B : qq_B { Anti_B (tkVal_qq_B $1) } |
@@ -226,7 +226,8 @@ data A = Ctr__A__0 RtkPos A |
          Ctr__A__9 RtkPos F5 |
          Ctr__A__10 RtkPos G |
          Anti_A String |
-         Ctr__A__11 RtkPos
+         Ctr__A__11 RtkPos |
+         Anti__List_A String
          deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf A where
     rtkPosOf (Ctr__A__0 p _) = p
@@ -242,6 +243,7 @@ instance RtkPosOf A where
     rtkPosOf (Ctr__A__10 p _) = p
     rtkPosOf (Anti_A _) = rtkNoPos
     rtkPosOf (Ctr__A__11 p) = p
+    rtkPosOf (Anti__List_A _) = rtkNoPos
 data B = Anti_B String |
          Ctr__B__0 RtkPos |
          Ctr__B__1 RtkPos

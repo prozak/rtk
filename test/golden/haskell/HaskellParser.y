@@ -272,7 +272,7 @@ AType : qq_AType { Anti_AType (tkVal_qq_AType $1) } |
         tok__lparen__2 TypeList tok__rparen__4 { Ctr__AType__2 (rtkPosOf $1) $2 } |
         tok__sq_bkt_l__25 Rule_41 tok__sq_bkt_r__26 { Ctr__AType__3 (rtkPosOf $1) $2 }
 
-ListElem_ATypeList40 : qq_ATypeList { Anti_AType (tkVal_qq_ATypeList $1) } |
+ListElem_ATypeList40 : qq_ATypeList { Anti__List_AType (tkVal_qq_ATypeList $1) } |
                        AType { $1 }
 
 ATypeList : {- empty -} { [] } |
@@ -478,7 +478,7 @@ Rule_10 : ImpDecl { [$1] } |
 Rule_11 : {- empty -} { [] } |
           Rule_11 Import { $2 : $1 }
 
-ListElem_ModIdList13 : qq_ModIdList { Anti_Rule_12 (tkVal_qq_ModIdList $1) } |
+ListElem_ModIdList13 : qq_ModIdList { Anti__List_Rule_12 (tkVal_qq_ModIdList $1) } |
                        Rule_12 { $1 }
 
 Rule_12 : ModId tok__dot__9 { Ctr__Rule_12__1 (rtkPosOf $1) $1 }
@@ -605,7 +605,7 @@ TyCon : qq_TyCon { Anti_TyCon (tkVal_qq_TyCon $1) } |
 TyVar : qq_TyVar { Anti_TyVar (tkVal_qq_TyVar $1) } |
         varid { Ctr__TyVar__0 (rtkPosOf $1) (tkVal_varid $1) }
 
-ListElem_TyVars43 : qq_TyVars { Anti_TyVar (tkVal_qq_TyVars $1) } |
+ListElem_TyVars43 : qq_TyVars { Anti__List_TyVar (tkVal_qq_TyVars $1) } |
                     TyVar { $1 }
 
 TyVars : {- empty -} { [] } |
@@ -1221,7 +1221,8 @@ data AType = Anti_AType String |
              Ctr__AType__0 RtkPos TyVar |
              Ctr__AType__1 RtkPos GTyCon |
              Ctr__AType__2 RtkPos TypeList |
-             Ctr__AType__3 RtkPos Rule_41
+             Ctr__AType__3 RtkPos Rule_41 |
+             Anti__List_AType String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf AType where
     rtkPosOf (Anti_AType _) = rtkNoPos
@@ -1229,6 +1230,7 @@ instance RtkPosOf AType where
     rtkPosOf (Ctr__AType__1 p _) = p
     rtkPosOf (Ctr__AType__2 p _) = p
     rtkPosOf (Ctr__AType__3 p _) = p
+    rtkPosOf (Anti__List_AType _) = rtkNoPos
 type ATypeList = [AType]
 data BType = Anti_BType String |
              Ctr__BType__0 RtkPos Rule_39 AType
@@ -1615,11 +1617,11 @@ instance RtkPosOf Rule_1 where
     rtkPosOf (Ctr__Rule_1__1 p) = p
 type Rule_10 = [ImpDecl]
 type Rule_11 = [Import]
-data Rule_12 = Anti_Rule_12 String |
+data Rule_12 = Anti__List_Rule_12 String |
                Ctr__Rule_12__1 RtkPos ModId
                deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule_12 where
-    rtkPosOf (Anti_Rule_12 _) = rtkNoPos
+    rtkPosOf (Anti__List_Rule_12 _) = rtkNoPos
     rtkPosOf (Ctr__Rule_12__1 p _) = p
 type Rule_14 = [CName]
 type Rule_15 = [QVar]
@@ -1790,11 +1792,13 @@ instance RtkPosOf TyCon where
     rtkPosOf (Anti_TyCon _) = rtkNoPos
     rtkPosOf (Ctr__TyCon__0 p _) = p
 data TyVar = Anti_TyVar String |
-             Ctr__TyVar__0 RtkPos String
+             Ctr__TyVar__0 RtkPos String |
+             Anti__List_TyVar String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf TyVar where
     rtkPosOf (Anti_TyVar _) = rtkNoPos
     rtkPosOf (Ctr__TyVar__0 p _) = p
+    rtkPosOf (Anti__List_TyVar _) = rtkNoPos
 type TyVars = [TyVar]
 data Type = Anti_Type String |
             Ctr__Type__0 RtkPos BType Rule_37

@@ -92,8 +92,6 @@ genDeclaration [declaration| int $name = $e ; |] = do   -- declaration with init
 genDeclaration [declaration| int $name ; |] = return []  -- uninitialized: no code
 genDeclaration other = error $ "codegen: unsupported declaration: " ++ show other
 
--- Statement is scalar-shaped now (it left list position when BlockItem took
--- over the body), so if branches bind with plain $s1/$s2 antiquotes.
 genStatement :: Statement -> Gen [AsmItem]
 genStatement [statement| return $e ; |] = do
   e' <- genExp e

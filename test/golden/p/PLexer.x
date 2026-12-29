@@ -9,11 +9,12 @@ import Data.Data (Data)
 %wrapper "monad"
 
 
-tokens :- "tok_E_dummy_3" { simple Tk__tok_E_dummy_3 }
-          "tok_Id_dummy_2" { simple Tk__tok_Id_dummy_2 }
-          "tok_Op1_dummy_1" { simple Tk__tok_Op1_dummy_1 }
-          "tok_Op2_dummy_0" { simple Tk__tok_Op2_dummy_0 }
-          "tok_P_dummy_4" { simple Tk__tok_P_dummy_4 }
+tokens :- "tok_E_dummy_5" { simple Tk__tok_E_dummy_5 }
+          "tok_Id_dummy_4" { simple Tk__tok_Id_dummy_4 }
+          "tok_Ids_dummy_3" { simple Tk__tok_Ids_dummy_3 }
+          "tok_Op1_dummy_2" { simple Tk__tok_Op1_dummy_2 }
+          "tok_Op2_dummy_1" { simple Tk__tok_Op2_dummy_1 }
+          "tok_P_dummy_6" { simple Tk__tok_P_dummy_6 }
           "xor" { simple Tk__tok_xor_14 }
           "shr4" { simple Tk__tok_shr4_10 }
           "shr16" { simple Tk__tok_shr16_11 }
@@ -33,6 +34,7 @@ tokens :- "tok_E_dummy_3" { simple Tk__tok_E_dummy_3 }
           ([\ \t\n]+) ;
           ([a-z]  [a-z_0-9]*) { simple1 $  Tk__id . (id) }
           ("$"  "Id"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Id . ((tail . dropWhile (/= ':'))) }
+          ("$"  "Ids"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Ids . ((tail . dropWhile (/= ':'))) }
           ("$"  "Op2"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Op2 . ((tail . dropWhile (/= ':'))) }
           ("$"  "Op1"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Op1 . ((tail . dropWhile (/= ':'))) }
           ("$"  "E"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_E . ((tail . dropWhile (/= ':'))) }
@@ -41,11 +43,12 @@ tokens :- "tok_E_dummy_3" { simple Tk__tok_E_dummy_3 }
 
 {
 data Token = EndOfFile |
-             Tk__tok_E_dummy_3 |
-             Tk__tok_Id_dummy_2 |
-             Tk__tok_Op1_dummy_1 |
-             Tk__tok_Op2_dummy_0 |
-             Tk__tok_P_dummy_4 |
+             Tk__tok_E_dummy_5 |
+             Tk__tok_Id_dummy_4 |
+             Tk__tok_Ids_dummy_3 |
+             Tk__tok_Op1_dummy_2 |
+             Tk__tok_Op2_dummy_1 |
+             Tk__tok_P_dummy_6 |
              Tk__tok_xor_14 |
              Tk__tok_shr4_10 |
              Tk__tok_shr16_11 |
@@ -64,6 +67,7 @@ data Token = EndOfFile |
              Tk__tok__lparen__0 |
              Tk__id String |
              Tk__qq_Id String |
+             Tk__qq_Ids String |
              Tk__qq_Op2 String |
              Tk__qq_Op1 String |
              Tk__qq_E String |

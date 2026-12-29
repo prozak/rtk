@@ -81,7 +81,7 @@ quoteDebugTestExp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiStatementExp `Generics.extQ` antiAssignmentExp `Generics.extQ` antiExpressionExp `Generics.extQ` antiTermExp `Generics.extQ` antiFactorExp `Generics.extQ` antiIfStatementExp `Generics.extQ` antiWhileLoopExp `Generics.extQ` antiBlockExp `Generics.extQ` antiUnusedRule1Exp) expr
+  dataToExpQ (const Nothing `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiAssignmentExp `Generics.extQ` antiExpressionExp `Generics.extQ` antiTermExp `Generics.extQ` antiFactorExp `Generics.extQ` antiIfStatementExp `Generics.extQ` antiWhileLoopExp `Generics.extQ` antiBlockExp `Generics.extQ` antiUnusedRule1Exp `Generics.extQ` anti_List_UnusedRule1Exp) expr
 quoteDebugTestPat :: Data.Data a => String -> (Program -> a) -> String -> TH.PatQ
 quoteDebugTestPat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,7 +89,15 @@ quoteDebugTestPat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiStatementPat `Generics.extQ` antiAssignmentPat `Generics.extQ` antiExpressionPat `Generics.extQ` antiTermPat `Generics.extQ` antiFactorPat `Generics.extQ` antiIfStatementPat `Generics.extQ` antiWhileLoopPat `Generics.extQ` antiBlockPat `Generics.extQ` antiUnusedRule1Pat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` anti_List_StatementPat `Generics.extQ` antiStatementPat `Generics.extQ` antiAssignmentPat `Generics.extQ` antiExpressionPat `Generics.extQ` antiTermPat `Generics.extQ` antiFactorPat `Generics.extQ` antiIfStatementPat `Generics.extQ` antiWhileLoopPat `Generics.extQ` antiBlockPat `Generics.extQ` antiUnusedRule1Pat `Generics.extQ` anti_List_UnusedRule1Pat) expr
+
+anti_List_UnusedRule1Exp :: [ UnusedRule1 ] -> Maybe (TH.Q TH.Exp)
+anti_List_UnusedRule1Exp ((Anti__List_UnusedRule1 v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiAssignmentExp `Generics.extQ` antiExpressionExp `Generics.extQ` antiTermExp `Generics.extQ` antiFactorExp `Generics.extQ` antiIfStatementExp `Generics.extQ` antiWhileLoopExp `Generics.extQ` antiBlockExp `Generics.extQ` antiUnusedRule1Exp `Generics.extQ` anti_List_UnusedRule1Exp) rest
+     lvar = TH.varE $ TH.mkName v
+   in Just [| $lvar ++ $restExp |]
+anti_List_UnusedRule1Exp _ = Nothing
+
 
 antiUnusedRule1Exp :: UnusedRule1 -> Maybe (TH.Q TH.Exp )
 antiUnusedRule1Exp ( Anti_UnusedRule1 v) = Just $ TH.varE (TH.mkName v)
@@ -131,13 +139,23 @@ antiAssignmentExp ( Anti_Assignment v) = Just $ TH.varE (TH.mkName v)
 antiAssignmentExp _ = Nothing
 
 
-antiStatementExp :: [ Statement ] -> Maybe (TH.Q TH.Exp)
-antiStatementExp ((Anti_Statement v):rest) =
- let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiStatementExp `Generics.extQ` antiAssignmentExp `Generics.extQ` antiExpressionExp `Generics.extQ` antiTermExp `Generics.extQ` antiFactorExp `Generics.extQ` antiIfStatementExp `Generics.extQ` antiWhileLoopExp `Generics.extQ` antiBlockExp `Generics.extQ` antiUnusedRule1Exp) rest
-     lvar = TH.varE $ TH.mkName v
-   in Just [| $lvar ++ $restExp |]
+antiStatementExp :: Statement -> Maybe (TH.Q TH.Exp )
+antiStatementExp ( Anti_Statement v) = Just $ TH.varE (TH.mkName v)
 antiStatementExp _ = Nothing
 
+
+anti_List_StatementExp :: [ Statement ] -> Maybe (TH.Q TH.Exp)
+anti_List_StatementExp ((Anti__List_Statement v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` anti_List_StatementExp `Generics.extQ` antiStatementExp `Generics.extQ` antiAssignmentExp `Generics.extQ` antiExpressionExp `Generics.extQ` antiTermExp `Generics.extQ` antiFactorExp `Generics.extQ` antiIfStatementExp `Generics.extQ` antiWhileLoopExp `Generics.extQ` antiBlockExp `Generics.extQ` antiUnusedRule1Exp `Generics.extQ` anti_List_UnusedRule1Exp) rest
+     lvar = TH.varE $ TH.mkName v
+   in Just [| $lvar ++ $restExp |]
+anti_List_StatementExp _ = Nothing
+
+
+
+anti_List_UnusedRule1Pat :: [ UnusedRule1 ] -> Maybe (TH.Q TH.Pat)
+anti_List_UnusedRule1Pat [Anti__List_UnusedRule1 v] = Just $ TH.varP (TH.mkName v)
+anti_List_UnusedRule1Pat _ = Nothing
 
 
 antiUnusedRule1Pat :: UnusedRule1 -> Maybe (TH.Q TH.Pat )
@@ -180,9 +198,14 @@ antiAssignmentPat ( Anti_Assignment v) = Just $ TH.varP (TH.mkName v)
 antiAssignmentPat _ = Nothing
 
 
-antiStatementPat :: [ Statement ] -> Maybe (TH.Q TH.Pat)
-antiStatementPat [Anti_Statement v] = Just $ TH.varP (TH.mkName v)
+antiStatementPat :: Statement -> Maybe (TH.Q TH.Pat )
+antiStatementPat ( Anti_Statement v) = Just $ TH.varP (TH.mkName v)
 antiStatementPat _ = Nothing
+
+
+anti_List_StatementPat :: [ Statement ] -> Maybe (TH.Q TH.Pat)
+anti_List_StatementPat [Anti__List_Statement v] = Just $ TH.varP (TH.mkName v)
+anti_List_StatementPat _ = Nothing
 
 
 

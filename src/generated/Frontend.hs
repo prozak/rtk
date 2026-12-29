@@ -206,7 +206,7 @@ seqElems c                     = [c]
 
 nameText :: GP.Name -> String
 nameText (GP.Ident _ s)   = s
-nameText n@GP.Anti_Name{} = qqOnly "Name" n
+nameText n                = qqOnly "Name" n
 
 strLitText :: GP.StrLit -> String
 strLitText (GP.Str _ s)       = s

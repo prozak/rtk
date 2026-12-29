@@ -39,6 +39,19 @@ main = do
         then putStrLn "✅ $Shape:var splices as list elements"
         else error $ "FAILED: list element splices did not round-trip:\n" ++ ppShow inList
 
+    -- Shape is declared before Items. Splice and bind both shapes in
+    -- the same quote, then put a list splice between scalar splices.
+    let mixed = [I.start| $Shape:c $Items:xs |]
+    case mixed of
+        [I.start| $Shape:got $Items:rest |]
+            | got == c && rest == xs -> putStrLn "✅ scalar and list splices round-trip together"
+        other -> error $ "FAILED: scalar/list round-trip:\n" ++ ppShow other
+
+    let combined = [I.items| $Shape:c, $Items:xs, $Shape:s |]
+    if combined == [c] ++ xs ++ [s]
+        then putStrLn "✅ list splice between two scalar elements"
+        else error $ "FAILED: mixed list construction:\n" ++ ppShow combined
+
     -- Pattern splice: extract back exactly what was spliced in
     case spliced of
         [I.start| $Shape:got square 1, square 2 |]

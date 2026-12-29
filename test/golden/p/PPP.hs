@@ -5,15 +5,17 @@
 -- and the original whitespace are not recovered (the AST is lossy).
 module PPP where
 import PParser
+import Data.List (intercalate)
 
 ppP :: P -> String
-ppP (Ctr__P__0 _ x1) = unwords ["tok_P_dummy_4", (ppP x1), "tok_P_dummy_4"]
-ppP (Ctr__P__1 _ x1) = unwords ["tok_E_dummy_3", (ppE x1), "tok_E_dummy_3"]
-ppP (Ctr__P__2 _ x1) = unwords ["tok_Id_dummy_2", (ppId x1), "tok_Id_dummy_2"]
-ppP (Ctr__P__3 _ x1) = unwords ["tok_Op1_dummy_1", (ppOp1 x1), "tok_Op1_dummy_1"]
-ppP (Ctr__P__4 _ x1) = unwords ["tok_Op2_dummy_0", (ppOp2 x1), "tok_Op2_dummy_0"]
+ppP (Ctr__P__0 _ x1) = unwords ["tok_P_dummy_6", (ppP x1), "tok_P_dummy_6"]
+ppP (Ctr__P__1 _ x1) = unwords ["tok_E_dummy_5", (ppE x1), "tok_E_dummy_5"]
+ppP (Ctr__P__2 _ x1) = unwords ["tok_Id_dummy_4", (ppId x1), "tok_Id_dummy_4"]
+ppP (Ctr__P__3 _ x1) = unwords ["tok_Ids_dummy_3", (ppIds x1), "tok_Ids_dummy_3"]
+ppP (Ctr__P__4 _ x1) = unwords ["tok_Op1_dummy_2", (ppOp1 x1), "tok_Op1_dummy_2"]
+ppP (Ctr__P__5 _ x1) = unwords ["tok_Op2_dummy_1", (ppOp2 x1), "tok_Op2_dummy_1"]
 ppP (Anti_P x1) = unwords [x1]
-ppP (Ctr__P__5 _ x1 x2) = unwords ["(", "lambda", "(", (ppId x1), ")", (ppE x2), ")"]
+ppP (Ctr__P__6 _ x1 x2) = unwords ["(", "lambda", "(", (ppId x1), ")", (ppE x2), ")"]
 
 ppE :: E -> String
 ppE (Anti_E x1) = unwords [x1]
@@ -28,6 +30,10 @@ ppE (Ctr__E__6 _ x1 x2 x3) = unwords ["(", (ppOp2 x1), (ppE x2), (ppE x3), ")"]
 ppId :: Id -> String
 ppId (Anti_Id x1) = unwords [x1]
 ppId (Ctr__Id__0 _ x1) = unwords [x1]
+ppId (Anti__List_Id x1) = unwords [x1]
+
+ppIds :: Ids -> String
+ppIds xs = intercalate " " (map ppId xs)
 
 ppOp1 :: Op1 -> String
 ppOp1 (Anti_Op1 x1) = unwords [x1]

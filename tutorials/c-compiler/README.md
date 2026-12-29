@@ -85,7 +85,7 @@ cd /tmp/write_a_c_compiler && ./test_compiler.sh /path/to/this/dir/ncc 1
 Pattern matching with antiquote binders, in `Codegen.hs`:
 
 ```haskell
-codegen [program| int $name ( ) { $stmts } |] = ...   -- $stmts :: [Statement]
+codegen [program| int $name ( ) { $stmts } |] = ...   -- $stmts :: [BlockItem]
 
 genStatement [statement| return $e ; |] = ...         -- $e :: Exp
 ```
@@ -96,8 +96,9 @@ Construction with splices (`TestQQ.hs` verifies all of these):
 let e = [exp| 42 |]
 in [statement| return $e ; |]                         -- scalar splice
 
-let stmts0 = [[statement| return 1 ; |]]
-in [program| int main ( ) { $stmts0 return 9 ; } |]   -- list splice, mixed
+let blockItem1 = [blockItem| int x ; |]               -- one BlockItem
+    stmts0 = [[blockItem| return 1 ; |]]              -- a [BlockItem]
+in [program| int main ( ) { $blockItem1 $stmts0 } |]
 ```
 
 And the same machinery on the *output* language — codegen assembles its
@@ -156,17 +157,6 @@ long time; the causes are avoidable, and `c.pg` is written to avoid them:
 
 ## Known RTK limitations to design around
 
-- **One antiquote shape per AST type** (scalar or list, whichever is
-  normalized first, as recorded by `_antiRuleCache` in `Normalize.hs`).
-  See [issue #162](https://github.com/prozak/rtk/issues/162).
-  `c.pg` orders `BlockItemList = BlockItem*` before `BlockItem`,
-  so type `BlockItem` gets the *list* shape: `$stmts` binds/splices a whole
-  `[BlockItem]`, while a scalar `$blockItem1` antiquote would misbehave
-  silently. Scalar antiquotes are fine for types never used in a list rule
-  (`$e`, `$s`, `$name`, `$src`, `$sym`) — and shapes can *move*: through
-  stage 5 `Statement` was the list type, and the stage-6 statement/declaration
-  split handed the list position to `BlockItem`, flipping `Statement` to
-  scalar (which is what the if/else codegen patterns want).
 - **List antiquotes in patterns bind the whole list only** (`{ $stmts }`);
   mixed list patterns (`{ $stmts return 0 ; }`) only work in construction.
 - **Token payloads cannot be antiquoted.** `$x` splices/matches whole syntax

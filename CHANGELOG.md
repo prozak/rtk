@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A quasi-quote can now splice or bind both a single element and a whole
+  list of that type, regardless of which rule is declared first (#162).
+  For example, `$blockItem1` and `$stmts` can appear together in a C
+  function body. List patterns still bind only the entire list.
+
 ## [0.12] - 2026-07-02
 
 ### Changed

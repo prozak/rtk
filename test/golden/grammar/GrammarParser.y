@@ -108,14 +108,14 @@ IdList : IdList__plus_list_ { $1 } |
 Name : qq_Name { Anti_Name (tkVal_qq_Name $1) } |
        id { Ident (rtkPosOf $1) (tkVal_id $1) }
 
-ListElem_IdList2 : qq_IdList { Anti_Name (tkVal_qq_IdList $1) } |
+ListElem_IdList2 : qq_IdList { Anti__List_Name (tkVal_qq_IdList $1) } |
                    Name { $1 }
 
 Option : qq_Option { Anti_Option (tkVal_qq_Option $1) } |
          tok__symbol_shortcuts_6 tok__lparen__7 IdList tok__rparen__8 { Shortcuts (rtkPosOf $1) (reverse $3) } |
          tok__symbol_symmacro_9 { Symmacro (rtkPosOf $1) }
 
-ListElem_OptionList1 : qq_OptionList { Anti_Option (tkVal_qq_OptionList $1) } |
+ListElem_OptionList1 : qq_OptionList { Anti__List_Option (tkVal_qq_OptionList $1) } |
                        Option { $1 }
 
 OptionList : ListElem_OptionList1 { [$1] } |
@@ -130,7 +130,7 @@ Rule1 : qq_Rule { Anti_Rule (tkVal_qq_Rule $1) } |
 Rule : OptionList Rule1 { RuleWithOptions (rtkPosOf (reverse $1)) (reverse $1) $2 } |
        Rule1 { $1 }
 
-ListElem_RuleList0 : qq_RuleList { Anti_Rule (tkVal_qq_RuleList $1) } |
+ListElem_RuleList0 : qq_RuleList { Anti__List_Rule (tkVal_qq_RuleList $1) } |
                      Rule { $1 }
 
 RuleList : {- empty -} { [] } |
@@ -319,26 +319,31 @@ instance RtkPosOf Clause where
     rtkPosOf (Alt p _ _) = p
 type IdList = [Name]
 data Name = Anti_Name String |
-            Ident RtkPos String
+            Ident RtkPos String |
+            Anti__List_Name String
             deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Name where
     rtkPosOf (Anti_Name _) = rtkNoPos
     rtkPosOf (Ident p _) = p
+    rtkPosOf (Anti__List_Name _) = rtkNoPos
 data Option = Anti_Option String |
               Shortcuts RtkPos IdList |
-              Symmacro RtkPos
+              Symmacro RtkPos |
+              Anti__List_Option String
               deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Option where
     rtkPosOf (Anti_Option _) = rtkNoPos
     rtkPosOf (Shortcuts p _) = p
     rtkPosOf (Symmacro p) = p
+    rtkPosOf (Anti__List_Option _) = rtkNoPos
 type OptionList = [Option]
 data Rule = Anti_Rule String |
             RuleSimple RtkPos Name Clause |
             RuleTyped RtkPos Name Name Clause |
             RuleTypedFunc RtkPos Name Name Name Clause |
             RuleFunc RtkPos Name Name Clause |
-            RuleWithOptions RtkPos OptionList Rule
+            RuleWithOptions RtkPos OptionList Rule |
+            Anti__List_Rule String
             deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Rule where
     rtkPosOf (Anti_Rule _) = rtkNoPos
@@ -347,6 +352,7 @@ instance RtkPosOf Rule where
     rtkPosOf (RuleTypedFunc p _ _ _ _) = p
     rtkPosOf (RuleFunc p _ _ _) = p
     rtkPosOf (RuleWithOptions p _ _) = p
+    rtkPosOf (Anti__List_Rule _) = rtkNoPos
 type RuleList = [Rule]
 data StrLit = Anti_StrLit String |
               Str RtkPos String

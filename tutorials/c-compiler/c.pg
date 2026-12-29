@@ -45,16 +45,11 @@ Program = Prog: Function ;
 
 Function = Func: 'int' Ident '(' ')' '{' BlockItemList '}' ;
 
-# NOTE: BlockItemList must be normalized BEFORE BlockItem: RTK allows one
-# anti-quote shape per AST type (scalar or list), and we want the list shape
-# ($stmts :: [BlockItem]) for type BlockItem. Statement, no longer in any
-# list position, gets the SCALAR shape - which is exactly what the if/else
-# codegen patterns need ($s1, $s2 bind one Statement each).
-@shortcuts(stmts)
-BlockItemList = BlockItem* ;
-
 BlockItem = Stmt: Statement
           | Decl: Declaration ;
+
+@shortcuts(stmts)
+BlockItemList = BlockItem* ;
 
 @shortcuts(d)
 Declaration = DeclInit: 'int' Ident '=' Exp ';'

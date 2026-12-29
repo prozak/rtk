@@ -66,6 +66,7 @@ ppIdent = ppRender . layIdent
 layIdent :: Ident -> [PpItem]
 layIdent (Anti_Ident x1) = concat [[PpTok x1]]
 layIdent (Name _ x1) = concat [[PpTok x1]]
+layIdent (Anti__List_Ident x1) = concat [[PpTok x1]]
 
 ppParamList :: ParamList -> String
 ppParamList = ppRender . layParamList
@@ -79,6 +80,7 @@ layStatement (Anti_Statement x1) = concat [[PpTok x1]]
 layStatement (Assign _ x1 x2) = concat [layIdent x1, [PpTok "="], layExp x2, [PpTok ";"]]
 layStatement (Return _ x1) = concat [[PpTok "return"], layExp x1, [PpTok ";"]]
 layStatement (Nested _ x1) = concat [layBlock x1]
+layStatement (Anti__List_Statement x1) = concat [[PpTok x1]]
 
 ppStatementList :: StatementList -> String
 ppStatementList = ppRender . layStatementList

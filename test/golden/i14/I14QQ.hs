@@ -81,7 +81,7 @@ quoteI14Exp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiStartExp `Generics.extQ` antiShapeExp `Generics.extQ` antiLabelExp) expr
+  dataToExpQ (const Nothing `Generics.extQ` antiStartExp `Generics.extQ` antiShapeExp `Generics.extQ` anti_List_ShapeExp `Generics.extQ` antiLabelExp) expr
 quoteI14Pat :: Data.Data a => String -> (Start -> a) -> String -> TH.PatQ
 quoteI14Pat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,11 +89,19 @@ quoteI14Pat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiStartPat `Generics.extQ` antiShapePat `Generics.extQ` antiLabelPat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiStartPat `Generics.extQ` antiShapePat `Generics.extQ` anti_List_ShapePat `Generics.extQ` antiLabelPat) expr
 
 antiLabelExp :: Label -> Maybe (TH.Q TH.Exp )
 antiLabelExp ( Anti_Label v) = Just $ TH.varE (TH.mkName v)
 antiLabelExp _ = Nothing
+
+
+anti_List_ShapeExp :: [ Shape ] -> Maybe (TH.Q TH.Exp)
+anti_List_ShapeExp ((Anti__List_Shape v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiStartExp `Generics.extQ` antiShapeExp `Generics.extQ` anti_List_ShapeExp `Generics.extQ` antiLabelExp) rest
+     lvar = TH.varE $ TH.mkName v
+   in Just [| $lvar ++ $restExp |]
+anti_List_ShapeExp _ = Nothing
 
 
 antiShapeExp :: Shape -> Maybe (TH.Q TH.Exp )
@@ -110,6 +118,11 @@ antiStartExp _ = Nothing
 antiLabelPat :: Label -> Maybe (TH.Q TH.Pat )
 antiLabelPat ( Anti_Label v) = Just $ TH.varP (TH.mkName v)
 antiLabelPat _ = Nothing
+
+
+anti_List_ShapePat :: [ Shape ] -> Maybe (TH.Q TH.Pat)
+anti_List_ShapePat [Anti__List_Shape v] = Just $ TH.varP (TH.mkName v)
+anti_List_ShapePat _ = Nothing
 
 
 antiShapePat :: Shape -> Maybe (TH.Q TH.Pat )

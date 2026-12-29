@@ -346,6 +346,7 @@ normalizationTests :: Test
 normalizationTests = TestList
     [ TestLabel "string literals become shared ignored keyword tokens" testStringLiterals
     , TestLabel "list rules get an element proxy with QQ splicing support" testListProxy
+    , TestLabel "scalar and list splices coexist in either rule order" testAntiRuleShapes
     , TestLabel "QQ anti machinery is created once per shared type" testAntiRuleSharing
     , TestLabel "a referenced pure type group gets a synthesized cover rule" testTypeCoverSynthesis
     , TestLabel "a bare type as a list element resolves through the cover" testTypeCoverListElement
@@ -404,14 +405,32 @@ testListProxy = TestCase $ do
     -- the proxy parses either a $Program:var splice or a real (lifted) element
     case find ((== proxyName) . getSRuleName) (allRules g) of
         Just (SyntaxRule _ (STAltOfSeq [STSeq anti [SSId qqTok], STSeq "" [SSLifted "Item"]])) -> do
-            assertEqual "anti constructor lives in the element type" "Anti_Item" anti
+            assertEqual "list splice constructor" "Anti__List_Item" anti
             assertEqual "QQ token is named after the list rule" "qq_Program" qqTok
         other -> assertFailure $ "unexpected proxy rule shape: " ++ show other
     -- the proxy is grouped under the element's type, and the anti rule splices lists
     assertEqual "group of the proxy rule" ["Item"]
         [ getSDataTypeName grp | grp <- getSyntaxRuleGroups g
                                , proxyName `elem` map getSRuleName (getSRules grp) ]
-    assertEqual "anti rules" [AntiRule "Item" "Item" "Anti_Item" True] (getAntiRules g)
+    assertEqual "scalar and list handlers for the element type"
+        [AntiRule "Item" "Item" "Anti_Item" False, AntiRule "Item" "_List_Item" "Anti__List_Item" True]
+        (getAntiRules g)
+
+-- Two list rules for the same element type share one list handler, but
+-- neither may take a scalar handler's constructor or function name,
+-- including those of the legal type name List_Item.
+testAntiRuleShapes :: Test
+testAntiRuleShapes = TestCase $ mapM_ check [rules, reverse rules]
+  where
+    rules = ["Item = 'x' ;", "Items = Item* ;", "More = Item+ ;", "List_Item = 'y' ;"]
+    check rs = do
+        let g = normalizeNoFill $ unlines
+                    (["grammar 'Shapes';", "Start = Item Items List_Item More ;"] ++ rs)
+            handlers = getAntiRules g
+        assertEqual "one handler for each shape" [False, True]
+            (sort [ arIsList a | a <- handlers, arTypeName a == "Item" ])
+        assertEqual "distinct constructors" [] (duplicates $ map arConstr handlers)
+        assertEqual "distinct QQ functions" [] (duplicates $ map arQQName handlers)
 
 testAntiRuleSharing :: Test
 testAntiRuleSharing = TestCase $ do
@@ -507,7 +526,7 @@ testTypeCoverListElement = TestCase $ do
         [ getSDataTypeName grp | grp <- getSyntaxRuleGroups g
                                , proxyName `elem` map getSRuleName (getSRules grp) ]
     case find ((== proxyName) . getSRuleName) (allRules g) of
-        Just (SyntaxRule _ (STAltOfSeq [STSeq "Anti_Thing" [SSId "qq_Items"],
+        Just (SyntaxRule _ (STAltOfSeq [STSeq "Anti__List_Thing" [SSId "qq_Items"],
                                         STSeq "" [SSLifted lifted]])) ->
             assertEqual "the proxy's real element is the cover" "Thing" lifted
         other -> assertFailure $ "unexpected proxy rule shape: " ++ show other
@@ -699,8 +718,8 @@ testAliasStartGroup = TestCase $ do
         [] -> assertFailure "no rule groups"
     -- element splices stay wired: the element type keeps its anti rule and
     -- the $Start:var splice token is still lexed
-    assertEqual "anti rule for the element type"
-        [AntiRule "Item" "Item" "Anti_Item" True] (getAntiRules g)
+    assertBool "list splice handler for the element type"
+        (AntiRule "Item" "_List_Item" "Anti__List_Item" True `elem` getAntiRules g)
     assertBool "qq_Start splice token survives"
         ("qq_Start" `elem` [ n | LexicalRule{getLRuleName = n} <- getLexicalRules g ])
 
@@ -1068,8 +1087,12 @@ invariants grammarKey g = TestList
                       , not (ref `S.member` defined) ]
         assertEqual "references to unknown rules or tokens"
             (knownUnresolvedReferences grammarKey) (sort (nub missing))
-    , TestLabel "anti rules are unique per type" $ TestCase $
-        assertEqual "duplicate anti rules" [] (duplicates (map arTypeName (getAntiRules g)))
+    , TestLabel "anti rules are unique per type and shape" $ TestCase $ do
+        let handlers = getAntiRules g
+        assertEqual "duplicate anti rules" []
+            (duplicates [(arTypeName a, arIsList a) | a <- handlers])
+        assertEqual "duplicate anti constructors" [] (duplicates $ map arConstr handlers)
+        assertEqual "duplicate anti functions" [] (duplicates $ map arQQName handlers)
     , TestLabel "lifted clauses are well-formed" $ TestCase $ do
         checked <- try (evaluate (length (filter (isClauseSeqLifted . seqClauses) (allSeqs g))))
         case checked of

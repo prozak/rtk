@@ -81,7 +81,7 @@ quoteT1Exp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiAExp `Generics.extQ` antiBExp `Generics.extQ` antiDExp `Generics.extQ` antiEExp `Generics.extQ` antiF4Exp `Generics.extQ` antiGExp) expr
+  dataToExpQ (const Nothing `Generics.extQ` antiAExp `Generics.extQ` antiBExp `Generics.extQ` anti_List_AExp `Generics.extQ` antiDExp `Generics.extQ` antiEExp `Generics.extQ` antiF4Exp `Generics.extQ` antiGExp) expr
 quoteT1Pat :: Data.Data a => String -> (A -> a) -> String -> TH.PatQ
 quoteT1Pat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,7 +89,7 @@ quoteT1Pat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiAPat `Generics.extQ` antiBPat `Generics.extQ` antiDPat `Generics.extQ` antiEPat `Generics.extQ` antiF4Pat `Generics.extQ` antiGPat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiAPat `Generics.extQ` antiBPat `Generics.extQ` anti_List_APat `Generics.extQ` antiDPat `Generics.extQ` antiEPat `Generics.extQ` antiF4Pat `Generics.extQ` antiGPat) expr
 
 antiGExp :: G -> Maybe (TH.Q TH.Exp )
 antiGExp ( Anti_G v) = Just $ TH.varE (TH.mkName v)
@@ -109,6 +109,14 @@ antiEExp _ = Nothing
 antiDExp :: D -> Maybe (TH.Q TH.Exp )
 antiDExp ( Anti_D v) = Just $ TH.varE (TH.mkName v)
 antiDExp _ = Nothing
+
+
+anti_List_AExp :: [ A ] -> Maybe (TH.Q TH.Exp)
+anti_List_AExp ((Anti__List_A v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiAExp `Generics.extQ` antiBExp `Generics.extQ` anti_List_AExp `Generics.extQ` antiDExp `Generics.extQ` antiEExp `Generics.extQ` antiF4Exp `Generics.extQ` antiGExp) rest
+     lvar = TH.varE $ TH.mkName v
+   in Just [| $lvar ++ $restExp |]
+anti_List_AExp _ = Nothing
 
 
 antiBExp :: B -> Maybe (TH.Q TH.Exp )
@@ -140,6 +148,11 @@ antiEPat _ = Nothing
 antiDPat :: D -> Maybe (TH.Q TH.Pat )
 antiDPat ( Anti_D v) = Just $ TH.varP (TH.mkName v)
 antiDPat _ = Nothing
+
+
+anti_List_APat :: [ A ] -> Maybe (TH.Q TH.Pat)
+anti_List_APat [Anti__List_A v] = Just $ TH.varP (TH.mkName v)
+anti_List_APat _ = Nothing
 
 
 antiBPat :: B -> Maybe (TH.Q TH.Pat )

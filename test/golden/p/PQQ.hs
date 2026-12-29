@@ -64,7 +64,7 @@ rtkRenderError err =
                 _ -> err
         _ -> err
 
-qqShortcuts = M.fromList [ ("p","P"),("e","E"),("id","Id"),("op1","Op1"),("op2","Op2")]
+qqShortcuts = M.fromList [ ("p","P"),("e","E"),("id","Id"),("ids","Ids"),("op1","Op1"),("op2","Op2")]
 
 -- A quasi-quote pattern must match an AST parsed from anywhere in a source
 -- file, while the pattern itself was parsed from the quote body - so every
@@ -81,7 +81,7 @@ quotePExp dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToExpQ (const Nothing `Generics.extQ` antiPExp `Generics.extQ` antiEExp `Generics.extQ` antiOp1Exp `Generics.extQ` antiOp2Exp `Generics.extQ` antiIdExp) expr
+  dataToExpQ (const Nothing `Generics.extQ` antiPExp `Generics.extQ` antiEExp `Generics.extQ` antiOp1Exp `Generics.extQ` antiOp2Exp `Generics.extQ` anti_List_IdExp `Generics.extQ` antiIdExp) expr
 quotePPat :: Data.Data a => String -> (P -> a) -> String -> TH.PatQ
 quotePPat dummy func s = do
   s1 <- either fail return (replaceAllPatterns s)
@@ -89,11 +89,19 @@ quotePPat dummy func s = do
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
-  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiPPat `Generics.extQ` antiEPat `Generics.extQ` antiOp1Pat `Generics.extQ` antiOp2Pat `Generics.extQ` antiIdPat) expr
+  dataToPatQ (const Nothing `Generics.extQ` rtkPosWildPat `Generics.extQ` antiPPat `Generics.extQ` antiEPat `Generics.extQ` antiOp1Pat `Generics.extQ` antiOp2Pat `Generics.extQ` anti_List_IdPat `Generics.extQ` antiIdPat) expr
 
 antiIdExp :: Id -> Maybe (TH.Q TH.Exp )
 antiIdExp ( Anti_Id v) = Just $ TH.varE (TH.mkName v)
 antiIdExp _ = Nothing
+
+
+anti_List_IdExp :: [ Id ] -> Maybe (TH.Q TH.Exp)
+anti_List_IdExp ((Anti__List_Id v):rest) =
+ let restExp =   dataToExpQ (const Nothing `Generics.extQ` antiPExp `Generics.extQ` antiEExp `Generics.extQ` antiOp1Exp `Generics.extQ` antiOp2Exp `Generics.extQ` anti_List_IdExp `Generics.extQ` antiIdExp) rest
+     lvar = TH.varE $ TH.mkName v
+   in Just [| $lvar ++ $restExp |]
+anti_List_IdExp _ = Nothing
 
 
 antiOp2Exp :: Op2 -> Maybe (TH.Q TH.Exp )
@@ -120,6 +128,11 @@ antiPExp _ = Nothing
 antiIdPat :: Id -> Maybe (TH.Q TH.Pat )
 antiIdPat ( Anti_Id v) = Just $ TH.varP (TH.mkName v)
 antiIdPat _ = Nothing
+
+
+anti_List_IdPat :: [ Id ] -> Maybe (TH.Q TH.Pat)
+anti_List_IdPat [Anti__List_Id v] = Just $ TH.varP (TH.mkName v)
+anti_List_IdPat _ = Nothing
 
 
 antiOp2Pat :: Op2 -> Maybe (TH.Q TH.Pat )
@@ -150,25 +163,30 @@ quotePDecs _ = fail "this quasi-quoter cannot be used in a declaration context"
 getP ( Ctr__P__0 _ s) = s
 
 p :: QuasiQuoter
-p = QuasiQuoter (quotePExp "tok_P_dummy_4" getP ) (quotePPat "tok_P_dummy_4" getP ) quotePType quotePDecs
+p = QuasiQuoter (quotePExp "tok_P_dummy_6" getP ) (quotePPat "tok_P_dummy_6" getP ) quotePType quotePDecs
 
 getE ( Ctr__P__1 _ s) = s
 
 e :: QuasiQuoter
-e = QuasiQuoter (quotePExp "tok_E_dummy_3" getE ) (quotePPat "tok_E_dummy_3" getE ) quotePType quotePDecs
+e = QuasiQuoter (quotePExp "tok_E_dummy_5" getE ) (quotePPat "tok_E_dummy_5" getE ) quotePType quotePDecs
 
 getId ( Ctr__P__2 _ s) = s
 
 id :: QuasiQuoter
-id = QuasiQuoter (quotePExp "tok_Id_dummy_2" getId ) (quotePPat "tok_Id_dummy_2" getId ) quotePType quotePDecs
+id = QuasiQuoter (quotePExp "tok_Id_dummy_4" getId ) (quotePPat "tok_Id_dummy_4" getId ) quotePType quotePDecs
 
-getOp1 ( Ctr__P__3 _ s) = s
+getIds ( Ctr__P__3 _ s) = s
+
+ids :: QuasiQuoter
+ids = QuasiQuoter (quotePExp "tok_Ids_dummy_3" getIds ) (quotePPat "tok_Ids_dummy_3" getIds ) quotePType quotePDecs
+
+getOp1 ( Ctr__P__4 _ s) = s
 
 op1 :: QuasiQuoter
-op1 = QuasiQuoter (quotePExp "tok_Op1_dummy_1" getOp1 ) (quotePPat "tok_Op1_dummy_1" getOp1 ) quotePType quotePDecs
+op1 = QuasiQuoter (quotePExp "tok_Op1_dummy_2" getOp1 ) (quotePPat "tok_Op1_dummy_2" getOp1 ) quotePType quotePDecs
 
-getOp2 ( Ctr__P__4 _ s) = s
+getOp2 ( Ctr__P__5 _ s) = s
 
 op2 :: QuasiQuoter
-op2 = QuasiQuoter (quotePExp "tok_Op2_dummy_0" getOp2 ) (quotePPat "tok_Op2_dummy_0" getOp2 ) quotePType quotePDecs
+op2 = QuasiQuoter (quotePExp "tok_Op2_dummy_1" getOp2 ) (quotePPat "tok_Op2_dummy_1" getOp2 ) quotePType quotePDecs
 

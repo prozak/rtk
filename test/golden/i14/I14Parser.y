@@ -54,7 +54,7 @@ Note : qq_Label { Anti_Label (tkVal_qq_Label $1) } |
 Shape : Circle { $1 } |
         Square { $1 }
 
-ListElem_Items0 : qq_Items { Anti_Shape (tkVal_qq_Items $1) } |
+ListElem_Items0 : qq_Items { Anti__List_Shape (tkVal_qq_Items $1) } |
                   Shape { $1 }
 
 Square : tok_square_1 num { Ctr__Shape__3 (rtkPosOf $1) (tkVal_num $2) }
@@ -153,12 +153,14 @@ data Label = Anti_Label String |
 instance RtkPosOf Label where
     rtkPosOf (Anti_Label _) = rtkNoPos
     rtkPosOf (Ctr__Label__1 p _) = p
-data Shape = Anti_Shape String |
+data Shape = Anti__List_Shape String |
              Ctr__Shape__3 RtkPos String |
+             Anti_Shape String |
              Ctr__Shape__4 RtkPos String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Shape where
-    rtkPosOf (Anti_Shape _) = rtkNoPos
+    rtkPosOf (Anti__List_Shape _) = rtkNoPos
     rtkPosOf (Ctr__Shape__3 p _) = p
+    rtkPosOf (Anti_Shape _) = rtkNoPos
     rtkPosOf (Ctr__Shape__4 p _) = p
 }

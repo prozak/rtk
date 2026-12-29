@@ -14,11 +14,12 @@ import qualified PLexer as L (Token(..), PosToken(..), AlexPosn(..), alexScanTok
 %token
 
 rtk__eof { L.PosToken _ L.EndOfFile }
-tok_E_dummy_3 { L.PosToken _ L.Tk__tok_E_dummy_3 }
-tok_Id_dummy_2 { L.PosToken _ L.Tk__tok_Id_dummy_2 }
-tok_Op1_dummy_1 { L.PosToken _ L.Tk__tok_Op1_dummy_1 }
-tok_Op2_dummy_0 { L.PosToken _ L.Tk__tok_Op2_dummy_0 }
-tok_P_dummy_4 { L.PosToken _ L.Tk__tok_P_dummy_4 }
+tok_E_dummy_5 { L.PosToken _ L.Tk__tok_E_dummy_5 }
+tok_Id_dummy_4 { L.PosToken _ L.Tk__tok_Id_dummy_4 }
+tok_Ids_dummy_3 { L.PosToken _ L.Tk__tok_Ids_dummy_3 }
+tok_Op1_dummy_2 { L.PosToken _ L.Tk__tok_Op1_dummy_2 }
+tok_Op2_dummy_1 { L.PosToken _ L.Tk__tok_Op2_dummy_1 }
+tok_P_dummy_6 { L.PosToken _ L.Tk__tok_P_dummy_6 }
 tok_xor_14 { L.PosToken _ L.Tk__tok_xor_14 }
 tok_shr4_10 { L.PosToken _ L.Tk__tok_shr4_10 }
 tok_shr16_11 { L.PosToken _ L.Tk__tok_shr16_11 }
@@ -37,6 +38,7 @@ tok__rparen__2 { L.PosToken _ L.Tk__tok__rparen__2 }
 tok__lparen__0 { L.PosToken _ L.Tk__tok__lparen__0 }
 id { L.PosToken _ (L.Tk__id _) }
 qq_Id { L.PosToken _ (L.Tk__qq_Id _) }
+qq_Ids { L.PosToken _ (L.Tk__qq_Ids _) }
 qq_Op2 { L.PosToken _ (L.Tk__qq_Op2 _) }
 qq_Op1 { L.PosToken _ (L.Tk__qq_Op1 _) }
 qq_E { L.PosToken _ (L.Tk__qq_E _) }
@@ -46,14 +48,15 @@ qq_P { L.PosToken _ (L.Tk__qq_P _) }
 
 P__top : P rtk__eof { $1 }
 
-P : tok_P_dummy_4 P tok_P_dummy_4 { Ctr__P__0 (rtkPosOf $1) $2 } |
-    tok_E_dummy_3 E tok_E_dummy_3 { Ctr__P__1 (rtkPosOf $1) $2 } |
-    tok_Id_dummy_2 Id tok_Id_dummy_2 { Ctr__P__2 (rtkPosOf $1) $2 } |
-    tok_Op1_dummy_1 Op1 tok_Op1_dummy_1 { Ctr__P__3 (rtkPosOf $1) $2 } |
-    tok_Op2_dummy_0 Op2 tok_Op2_dummy_0 { Ctr__P__4 (rtkPosOf $1) $2 }
+P : tok_P_dummy_6 P tok_P_dummy_6 { Ctr__P__0 (rtkPosOf $1) $2 } |
+    tok_E_dummy_5 E tok_E_dummy_5 { Ctr__P__1 (rtkPosOf $1) $2 } |
+    tok_Id_dummy_4 Id tok_Id_dummy_4 { Ctr__P__2 (rtkPosOf $1) $2 } |
+    tok_Ids_dummy_3 Ids tok_Ids_dummy_3 { Ctr__P__3 (rtkPosOf $1) (reverse $2) } |
+    tok_Op1_dummy_2 Op1 tok_Op1_dummy_2 { Ctr__P__4 (rtkPosOf $1) $2 } |
+    tok_Op2_dummy_1 Op2 tok_Op2_dummy_1 { Ctr__P__5 (rtkPosOf $1) $2 }
 
 P : qq_P { Anti_P (tkVal_qq_P $1) } |
-    tok__lparen__0 tok_lambda_1 tok__lparen__0 Id tok__rparen__2 E tok__rparen__2 { Ctr__P__5 (rtkPosOf $1) $4 $6 }
+    tok__lparen__0 tok_lambda_1 tok__lparen__0 Id tok__rparen__2 E tok__rparen__2 { Ctr__P__6 (rtkPosOf $1) $4 $6 }
 
 E : qq_E { Anti_E (tkVal_qq_E $1) } |
     tok_0_3 { Ctr__E__0 (rtkPosOf $1) } |
@@ -66,6 +69,12 @@ E : qq_E { Anti_E (tkVal_qq_E $1) } |
 
 Id : qq_Id { Anti_Id (tkVal_qq_Id $1) } |
      id { Ctr__Id__0 (rtkPosOf $1) (tkVal_id $1) }
+
+ListElem_Ids0 : qq_Ids { Anti__List_Id (tkVal_qq_Ids $1) } |
+                Id { $1 }
+
+Ids : {- empty -} { [] } |
+      Ids ListElem_Ids0 { $2 : $1 }
 
 Op1 : qq_Op1 { Anti_Op1 (tkVal_qq_Op1 $1) } |
       tok_not_7 { Ctr__Op1__0 (rtkPosOf $1) } |
@@ -90,11 +99,12 @@ parseError (L.PosToken (L.AlexPn _ line col) tok : _) =
 -- Render a token the way it appears in the source, for error messages
 showRtkToken :: L.Token -> String
 showRtkToken L.EndOfFile = "end of input"
-showRtkToken L.Tk__tok_E_dummy_3 = "'tok_E_dummy_3'"
-showRtkToken L.Tk__tok_Id_dummy_2 = "'tok_Id_dummy_2'"
-showRtkToken L.Tk__tok_Op1_dummy_1 = "'tok_Op1_dummy_1'"
-showRtkToken L.Tk__tok_Op2_dummy_0 = "'tok_Op2_dummy_0'"
-showRtkToken L.Tk__tok_P_dummy_4 = "'tok_P_dummy_4'"
+showRtkToken L.Tk__tok_E_dummy_5 = "'tok_E_dummy_5'"
+showRtkToken L.Tk__tok_Id_dummy_4 = "'tok_Id_dummy_4'"
+showRtkToken L.Tk__tok_Ids_dummy_3 = "'tok_Ids_dummy_3'"
+showRtkToken L.Tk__tok_Op1_dummy_2 = "'tok_Op1_dummy_2'"
+showRtkToken L.Tk__tok_Op2_dummy_1 = "'tok_Op2_dummy_1'"
+showRtkToken L.Tk__tok_P_dummy_6 = "'tok_P_dummy_6'"
 showRtkToken L.Tk__tok_xor_14 = "'xor'"
 showRtkToken L.Tk__tok_shr4_10 = "'shr4'"
 showRtkToken L.Tk__tok_shr16_11 = "'shr16'"
@@ -113,6 +123,7 @@ showRtkToken L.Tk__tok__rparen__2 = "')'"
 showRtkToken L.Tk__tok__lparen__0 = "'('"
 showRtkToken (L.Tk__id v) = "id " ++ show v
 showRtkToken (L.Tk__qq_Id v) = "qq_Id " ++ show v
+showRtkToken (L.Tk__qq_Ids v) = "qq_Ids " ++ show v
 showRtkToken (L.Tk__qq_Op2 v) = "qq_Op2 " ++ show v
 showRtkToken (L.Tk__qq_Op1 v) = "qq_Op1 " ++ show v
 showRtkToken (L.Tk__qq_E v) = "qq_E " ++ show v
@@ -154,6 +165,9 @@ tkVal_id t = error ("rtk internal error: token id expected, got " ++ showRtkToke
 tkVal_qq_Id :: L.PosToken -> String
 tkVal_qq_Id (L.PosToken _ (L.Tk__qq_Id v)) = v
 tkVal_qq_Id t = error ("rtk internal error: token qq_Id expected, got " ++ showRtkToken (L.ptToken t))
+tkVal_qq_Ids :: L.PosToken -> String
+tkVal_qq_Ids (L.PosToken _ (L.Tk__qq_Ids v)) = v
+tkVal_qq_Ids t = error ("rtk internal error: token qq_Ids expected, got " ++ showRtkToken (L.ptToken t))
 tkVal_qq_Op2 :: L.PosToken -> String
 tkVal_qq_Op2 (L.PosToken _ (L.Tk__qq_Op2 v)) = v
 tkVal_qq_Op2 t = error ("rtk internal error: token qq_Op2 expected, got " ++ showRtkToken (L.ptToken t))
@@ -170,10 +184,11 @@ tkVal_qq_P t = error ("rtk internal error: token qq_P expected, got " ++ showRtk
 data P = Ctr__P__0 RtkPos P |
          Ctr__P__1 RtkPos E |
          Ctr__P__2 RtkPos Id |
-         Ctr__P__3 RtkPos Op1 |
-         Ctr__P__4 RtkPos Op2 |
+         Ctr__P__3 RtkPos Ids |
+         Ctr__P__4 RtkPos Op1 |
+         Ctr__P__5 RtkPos Op2 |
          Anti_P String |
-         Ctr__P__5 RtkPos Id E
+         Ctr__P__6 RtkPos Id E
          deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf P where
     rtkPosOf (Ctr__P__0 p _) = p
@@ -181,8 +196,9 @@ instance RtkPosOf P where
     rtkPosOf (Ctr__P__2 p _) = p
     rtkPosOf (Ctr__P__3 p _) = p
     rtkPosOf (Ctr__P__4 p _) = p
+    rtkPosOf (Ctr__P__5 p _) = p
     rtkPosOf (Anti_P _) = rtkNoPos
-    rtkPosOf (Ctr__P__5 p _ _) = p
+    rtkPosOf (Ctr__P__6 p _ _) = p
 data E = Anti_E String |
          Ctr__E__0 RtkPos |
          Ctr__E__1 RtkPos |
@@ -202,11 +218,14 @@ instance RtkPosOf E where
     rtkPosOf (Ctr__E__5 p _ _) = p
     rtkPosOf (Ctr__E__6 p _ _ _) = p
 data Id = Anti_Id String |
-          Ctr__Id__0 RtkPos String
+          Ctr__Id__0 RtkPos String |
+          Anti__List_Id String
           deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf Id where
     rtkPosOf (Anti_Id _) = rtkNoPos
     rtkPosOf (Ctr__Id__0 p _) = p
+    rtkPosOf (Anti__List_Id _) = rtkNoPos
+type Ids = [Id]
 data Op1 = Anti_Op1 String |
            Ctr__Op1__0 RtkPos |
            Ctr__Op1__1 RtkPos |

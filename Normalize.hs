@@ -50,7 +50,7 @@ data NormalizationState = NormalizationState {
                                               _normShortcuts :: [(String, String)],
                                               _proxyRuleNames :: S.Set ID,
                                               _qqLexRuleCache :: M.Map ID ID,
-                                              _antiRuleCache :: M.Map ID ID,
+                                              _antiRuleCache :: M.Map (ID, Bool) ID,
                                               _ruleToTypeName :: M.Map ID ID,
                                               -- type name -> rules that receive the $Type:var
                                               -- splice alternative (see computeQQAttachPoints)
@@ -148,19 +148,22 @@ addLexicalRule lr = do
   normLRules %= (lr :)
   return ()
 
--- Cached version of anti-rule creation that reuses existing constructors for the same type
--- Only adds the AntiRule to the list ONCE per type, not once per grammar rule
--- Uses deterministic naming: Anti_{TypeName} instead of counter-based names
+-- A scalar splice handles T and a list splice handles [T]. Multiple list
+-- rules over T share the latter handler, independently of declaration order.
 addAntiRuleCached :: ID -> Bool -> Normalization ID
 addAntiRuleCached tdName isList = do
+  let key = (tdName, isList)
   cache <- gets _antiRuleCache
-  case M.lookup tdName cache of
-    Just constr -> return constr  -- Reuse existing constructor, don't add duplicate AntiRule
+  case M.lookup key cache of
+    Just constr -> return constr
     Nothing -> do
-      -- Use deterministic name based on type name, not counter
-      let constr = "Anti_" ++ tdName
-      addAntiRule $ AntiRule tdName tdName constr isList  -- Only called ONCE per type
-      antiRuleCache %= M.insert tdName constr  -- Cache it
+      -- Grammar identifiers start with a letter. The leading underscore
+      -- keeps GenQ's list functions distinct even from a type List_T,
+      -- while both constructors stay under the reserved Anti_ prefix.
+      let qqName = if isList then "_List_" ++ tdName else tdName
+          constr = "Anti_" ++ qqName
+      addAntiRule $ AntiRule tdName qqName constr isList
+      antiRuleCache %= M.insert key constr
       return constr
 
 addRuleWithQQ :: ID -> ID -> SyntaxTopClause -> Normalization ()
@@ -205,7 +208,7 @@ addListProxyRule tdName elemRuleName listName = do
   -- "RuleList = Rule*"), because GenQ's anti functions for isList rules
   -- splice whole lists: in patterns the anti node binds the entire list,
   -- in expressions it prepends a list variable to the remaining elements.
-  -- The anti constructor lives in the ELEMENT's type (Anti_<ElemType>),
+  -- The list splice constructor lives in the ELEMENT's type,
   -- since the token parses in element position within the list.
   qqLexRule <- addQQLexRuleCached listName
   constr <- addAntiRuleCached tdName True
@@ -235,9 +238,11 @@ processRuleOptions r = do
                                                addShortcut (nameText shortcut) dtName
                                                return ()) ids
                     GP.Symmacro _ -> return ()  -- Handle symmacro option
-                    GP.Anti_Option v -> error $ "Normalize: quasi-quotation-only Option"
-                                                ++ " cannot come from a grammar file: $" ++ v
+                    GP.Anti_Option v -> qqOption v
+                    GP.Anti__List_Option v -> qqOption v
                     ) (ruleOptions r)
+  where qqOption v = error $ "Normalize: quasi-quotation-only Option"
+                             ++ " cannot come from a grammar file: $" ++ v
 
 isSymmacroOption :: GP.Option -> Bool
 isSymmacroOption GP.Symmacro{} = True
