@@ -293,18 +293,17 @@ oracle for the structural printer — keep it green when touching GenPP. The
 
 #### Golden Compile Gate
 ```bash
-make test-compile-goldens
+make -j4 test-compile-goldens   # all grammars, up to four at a time
+make compile-golden-java        # just the Java snapshot
 ```
 
-The golden suite compares text only; this target additionally proves every
-checked-in `test/golden/<grammar>/` snapshot is code the toolchain accepts:
-`alex -g` on each `<Name>Lexer.x`, `happy --ghc` on each `<Name>Parser.y`,
-then `ghc -fno-code` (typecheck only, fast) on the results - including the
-`<Name>QQ.hs` goldens (task 8b), possible since generated quasi-quoters no
-longer use `regex-posix`. It exists because snapshots once sat green in CI
-while being uncompilable (issues #34/#28: debug-test's
-type-alias-vs-data clash, t1's separated duplicate start rule). Wired into
-CI right after the cabal test suites.
+The golden suite compares text. This target checks that every snapshot
+compiles. Each `test/golden/<grammar>/` directory gets a separate Make
+target and output directory. After `alex -g` and `happy --ghc`, one
+`ghc --make -fno-code` invocation checks the lexer, parser, quasi-quoter
+and optional pretty-printer together. CI runs this check after the Cabal
+suites because text comparisons alone missed a type clash in `debug-test`
+and duplicate start rules in `t1` (issues #34 and #28).
 
 #### Bootstrap Equivalence
 The golden and unit suites above double as the self-hosting equivalence

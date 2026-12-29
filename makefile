@@ -75,39 +75,33 @@ test-golden:
 accept-golden:
 	RTK_ACCEPT=1 cabal test golden --test-show-details=direct
 
-# Compile gate for the golden snapshots: run alex and happy over every
-# checked-in test/golden/<grammar>/ Lexer.x/Parser.y pair and typecheck the
-# result with GHC (-fno-code, no object code, seconds per grammar). The
-# golden suite compares text only; this target proves the snapshots are code
-# GHC accepts (the debug-test snapshot was uncompilable for a while with CI
-# green - issue #34). The <Name>QQ.hs goldens are gated too (task 8b): the
-# generated quasi-quoter needs only syb, containers and template-haskell,
-# all of which rtk's own environment provides.
-test-compile-goldens: build | test-out
+# The golden suite checks text. Also verify every snapshot compiles (#34).
+# One phony target per directory lets make -j run independent grammars.
+GOLDEN_CHECKS := $(patsubst test/golden/%/,compile-golden-%,$(wildcard test/golden/*/))
+.PHONY: $(GOLDEN_CHECKS)
+
+test-compile-goldens: $(GOLDEN_CHECKS)
+	@test -n "$(GOLDEN_CHECKS)" || { echo "No golden snapshots found" >&2; exit 1; }
+	@echo "All golden Lexer/Parser/QQ/PP snapshots compile."
+
+# Pass only the files generated this time to GHC. A single --make shares
+# lexer and parser dependencies across the quasi-quoter and optional printer.
+$(GOLDEN_CHECKS): compile-golden-%: build | test-out
 	@set -e; \
-	for dir in test/golden/*/; do \
-		g=$$(basename "$$dir"); \
-		out="test-out/compile-goldens/$$g"; \
-		$(MKDIR_P) "$$out"; \
-		echo "=== compiling golden snapshot: $$g"; \
-		for x in "$$dir"*.x; do \
-			cabal exec alex -- -g "$$x" -o "$$out/$$(basename "$${x%.x}").hs"; \
-		done; \
-		for y in "$$dir"*.y; do \
-			cabal exec happy -- "$$y" --ghc -o "$$out/$$(basename "$${y%.y}").hs"; \
-		done; \
-		for y in "$$dir"*.y; do \
-			cabal exec -- ghc -fno-code -w -i"$$out" "$$out/$$(basename "$${y%.y}").hs"; \
-		done; \
-		for q in "$$dir"*QQ.hs; do \
-			cabal exec -- ghc -fno-code -w -i"$$out" -i"$$dir" "$$q"; \
-		done; \
-		for pp in "$$dir"*PP.hs; do \
-			[ -e "$$pp" ] || continue; \
-			cabal exec -- ghc -fno-code -w -i"$$out" "$$pp"; \
-		done; \
+	dir="test/golden/$*"; out="test-out/compile-goldens/$*"; \
+	$(MKDIR_P) "$$out"; \
+	echo "=== compiling golden snapshot: $*"; \
+	set --; \
+	for src in "$$dir"/*.x "$$dir"/*.y; do \
+		name=$${src##*/}; hs="$$out/$${name%.*}.hs"; \
+		case "$$src" in \
+			*.x) cabal exec alex -- -g "$$src" -o "$$hs" ;; \
+			*.y) cabal exec happy -- "$$src" --ghc -o "$$hs" ;; \
+		esac; \
+		set -- "$$@" "$$hs"; \
 	done; \
-	echo "All golden Lexer/Parser/QQ/PP snapshots compile."
+	cabal exec -- ghc --make -fno-code -w -i"$$out" -i"$$dir" \
+		"$$@" "$$dir"/*QQ.hs $(wildcard test/golden/$*/*PP.hs)
 
 # ============================================================================
 # Release pre-flight (docs/releasing.md holds the full upload protocol)

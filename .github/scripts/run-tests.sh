@@ -23,7 +23,8 @@ run_test() {
 case "${1:-}" in
     core)
         run_test "Cabal Test Suites" make test
-        run_test "Golden Compile Gate" make test-compile-goldens
+        # Group parallel output by grammar on CI. macOS Make 3.81 lacks --output-sync.
+        run_test "Golden Compile Gate" make -j4 ${GITHUB_ACTIONS:+--output-sync=target} test-compile-goldens
         run_test "Base Grammar Test" make test-grammar
         run_test "Java QQ Tests" make test-java-qq
         run_test "Java QQ Rewrite Recipe" make test-java-rewrite
