@@ -17,566 +17,160 @@ on:
     branches: [ main, master, develop ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # Cancel superseded runs on the same ref, but never on master: every master
 # push must produce a complete CI record.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
-# Skip duplicate PR jobs only for same-repo branches covered by on.push.
-# Forks and other branches (e.g. fix/**) rely on the pull_request run.
-# Keep the shared run-ci condition in sync with on.push.branches above.
-#
-# The old single test job is split into three parallel ones - core, corpus,
-# tutorials - so wall clock is max() of the slices, not their sum. Each job
-# restores the same toolchain / cabal-store / dist-newstyle caches and
-# rebuilds warm; only core and corpus keep a test-out cache, each under its
-# own key (their test-out contents differ, and a key shared across jobs
-# would be saved by whichever job finished first and never updated again,
-# permanently starving the other job).
-
-# Keep the three GHC 9.6.4 jobs on Ubuntu 24.04. Their hsc2hs link
-# commands use -fuse-ld=gold, and the 26.04 image lacks ld.gold.
+# Only the corpus job needs the commons-lang submodule. Keep the three
+# GHC 9.6.4 jobs on 24.04 because their hsc2hs commands need ld.gold.
 jobs:
-  core:
-    name: Core (lint, suites, QQ)
-    runs-on: ubuntu-24.04
-    if: &run-ci >-
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    # Suppress a duplicate PR run only for same-repo branches covered by
+    # on.push.branches. Forks and other branches rely on the PR run.
+    if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository ||
       !(startsWith(github.head_ref, 'claude/') ||
         github.head_ref == 'main' || github.head_ref == 'master' || github.head_ref == 'develop')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: core
+            name: Core (lint, suites, QQ)
+          - suite: corpus
+            name: Corpus (Java + commons-lang)
+          - suite: tutorials
+            name: Tutorials
+          - suite: ghc-latest
+            name: GHC 9.14 early warning
+            runner: ubuntu-latest
+            ghc: '9.14.1'
+            cabal: '3.16.1.0'
+    env:
+      GHC_VERSION: ${{ matrix.ghc || '9.6.4' }}
+      CABAL_VERSION: ${{ matrix.cabal || '3.10.2.0' }}
 
     steps:
-    # No submodules: the commons-lang corpus is only used by the corpus job.
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    # Everything under runner.temp/ghcup is determined by the two pinned
-    # versions below, so cache it across runs: on a hit the Setup Haskell
-    # step finds the toolchain already installed and drops from ~90s to
-    # seconds. Bump the -v suffix to force a fresh install.
-    - name: Cache GHC/Cabal toolchain
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/ghcup
-        key: ghcup-9.6.4-3.10.2.0-v1
-
-    - name: Setup Haskell
-      uses: haskell-actions/setup@v2
-      with:
-        ghc-version: '9.6.4'
-        cabal-version: '3.10.2.0'
-        enable-stack: false
-      env:
-        GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
-
-    # The custom GHCUP_INSTALL_BASE_PREFIX above (a permission workaround)
-    # makes ghcup install the pinned toolchain under runner.temp, but the
-    # setup action only puts the image's stock ~/.ghcup/bin on PATH. Without
-    # this step, builds silently use whatever GHC the runner image ships
-    # (currently 9.14.x) instead of the pinned versions.
-    - name: Put pinned GHC/Cabal on PATH
-      run: echo "${{ runner.temp }}/ghcup/.ghcup/bin" >> "$GITHUB_PATH"
-
-    # Shared with the corpus and tutorials jobs (same key). The store is
-    # content-addressed, so whichever job saves first the content is
-    # equivalent; the losers of the save race just log a warning.
-    - name: Cache Cabal packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cabal/packages
-          ~/.cabal/store
-        key: ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-        restore-keys: |
-          ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project') }}
-          ${{ runner.os }}-cabal-
-
-    # dist-newstyle gets its own cache, restored only when the .cabal file is
-    # unchanged (no restore-keys fallback). Restoring it across a component
-    # layout change poisons the build: e.g. when the executable stopped
-    # compiling Lexer/Parser itself, a restored cache still had the
-    # preprocessed Lexer.hs/Parser.hs in the executable's build directory,
-    # GHC picked them up as (unlisted) home modules shadowing the library,
-    # and -Wmissing-home-modules failed the -Werror build. The content-
-    # addressed ~/.cabal/store above is safe to share across layouts;
-    # dist-newstyle is not. Also shared across core/corpus/tutorials: the
-    # jobs build with slightly different flags (-Werror here), so the warm
-    # rebuild after a restore costs ~1 min, not a full build.
-    - name: Cache project build directory
-      uses: actions/cache@v4
-      with:
-        path: dist-newstyle
-        key: ${{ runner.os }}-dist-newstyle-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-
-    # Cache generated lexers/parsers and compiled test binaries. The key must
-    # hash every input that influences what RTK generates: all sources the
-    # rtk binary is built from (root *.hs/*.x/*.y, src/, and the compiled-in
-    # test/golden/grammar snapshot - including the generators
-    # GenX/GenY/GenQ/GenAST), the cabal file, the grammars, both makefiles, and
-    # this workflow (GHC/tool versions). Suffixed with the job id: core and
-    # corpus build different test-out contents, and an exactly-hit key is
-    # never re-saved, so a shared key would forever serve whichever job's
-    # contents got saved first. No restore-keys fallback: a partially
-    # matching cache would restore outputs from older sources, and the
-    # timestamp refresh below would then stop Make from ever regenerating
-    # them. Exact match or regenerate from scratch.
-    - name: Cache test outputs
-      id: cache-test-out
-      uses: actions/cache@v4
-      with:
-        path: test-out
-        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml') }}
-
-    - name: Update timestamps on cached test outputs
-      run: |
-        # Refresh timestamps so Make sees cached outputs as newer than the
-        # checked-out sources. Safe only because the cache key above is an
-        # exact hash of all generator inputs: a hit means the outputs were
-        # produced from identical sources.
-        if [ -d test-out ]; then
-          echo "Updating timestamps on cached test-out files..."
-          find test-out -type f -exec touch {} +
-        fi
-
-    - name: Update Cabal package list
-      run: cabal update
-
-    # Pin exact alex/happy versions so a new Hackage release can't change CI
-    # behavior without a repo change. Because the test-out cache key hashes
-    # this file, bumping these versions intentionally invalidates cached
-    # generated parsers and test binaries.
-    - name: Install build tools (Alex and Happy)
-      run: cabal install alex-3.5.4.2 happy-2.2 --installdir=$HOME/.cabal/bin --overwrite-policy=always --install-method=copy
-
-    # The lint gate for the whole battery lives in this job only; corpus and
-    # tutorials do a plain warm build of the same sources.
-    - name: Build project with linting (treat warnings as errors)
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-        # Build with -Werror to treat all warnings as errors
-        # This will fail the build if there are any unused imports or other warnings
-        cabal build --ghc-options="-Werror" --enable-tests -j
-
-    - name: Run core tests
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-
-        # Create results file
-        results_file="test-results.txt"
-        > "$results_file"
-
-        # Function to run a test and capture result
-        run_test() {
-          local test_name="$1"
-          local test_command="$2"
-
-          echo ""
-          echo "=========================================="
-          echo "Running: $test_name"
-          echo "=========================================="
-
-          if eval "$test_command"; then
-            echo "$test_name|PASS" >> "$results_file"
-            echo "✓ $test_name: PASSED"
-          else
-            echo "$test_name|FAIL" >> "$results_file"
-            echo "✗ $test_name: FAILED"
-          fi
-        }
-
-        # Run this job's slice (continue even if some fail; the summary step
-        # below fails the job on any failure).
-        # `make test` runs the cabal test suites: unit tests (normalization
-        # invariants etc.) and golden tests of the generated .x/.y/QQ output.
-        run_test "Cabal Test Suites" "make test"
-        # The golden suite compares text; the compile gate additionally
-        # proves every golden Lexer/Parser snapshot is code alex/happy/GHC
-        # accept (the debug-test snapshot once sat green while uncompilable).
-        run_test "Golden Compile Gate" "make test-compile-goldens"
-        run_test "Base Grammar Test" "make test-grammar"
-        run_test "Java QQ Tests" "make test-java-qq"
-        # The user-facing rewrite recipe (task 8d): QQ patterns + SYB over
-        # parsed Java, per docs/java-quasi-quotation-tests.md.
-        run_test "Java QQ Rewrite Recipe" "make test-java-rewrite"
-        # Quoters and splices against a type that exists only through rule
-        # annotations (the synthesized cover rule, issue #14).
-        run_test "Issue 14 QQ Tests" "make test-i14-qq"
-        run_test "P QQ Pattern Matching Tests" "make test-p"
-        run_test "Incremental generation" "bash test-generation.sh"
-        # Pretty-printer round-trip (task 9): generate the opt-in printers,
-        # compile them, and assert parse (print ast) == ast over a corpus.
-        run_test "PP Round-Trip Tests" "make test-pp"
-        # test-debug and test-debug-all exercise the same debug flags but
-        # only print their output; test-debug-options is the automated suite
-        # that asserts on it, so it is the only one CI runs (the other two
-        # targets remain in the makefile for local use).
-        run_test "Automated Debug Options" "make test-debug-options"
-
-    - name: Print test results summary
-      run: |
-        results_file="test-results.txt"
-
-        echo ""
-        echo "=========================================="
-        echo "           TEST RESULTS SUMMARY"
-        echo "=========================================="
-        echo ""
-        printf "%-30s | %s\n" "TEST NAME" "RESULT"
-        printf "%-30s-+--------\n" "------------------------------"
-
-        # Track if any test failed
-        any_failed=0
-
-        while IFS='|' read -r test_name result; do
-          if [ "$result" = "PASS" ]; then
-            printf "%-30s | ✓ %s\n" "$test_name" "$result"
-          else
-            printf "%-30s | ✗ %s\n" "$test_name" "$result"
-            any_failed=1
-          fi
-        done < "$results_file"
-
-        echo ""
-        echo "=========================================="
-
-        # Exit with failure if any test failed
-        if [ $any_failed -eq 1 ]; then
-          echo "❌ One or more tests failed!"
-          exit 1
-        else
-          echo "✅ All tests passed!"
-          exit 0
-        fi
-
-    # Artifact names are unique per run; suffix with the job so core and
-    # corpus can both upload on failure (v4 errors on duplicate names).
-    - name: Upload test artifacts
-      if: failure()
-      uses: actions/upload-artifact@v4
-      with:
-        name: test-output-core
-        path: |
-          test-out/
-          happy_log.txt
-        if-no-files-found: ignore
-
-  corpus:
-    name: Corpus (Java + commons-lang)
-    runs-on: ubuntu-24.04
-    if: *run-ci
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        # The commons-lang corpus is a submodule; only this job sweeps it.
-        submodules: 'recursive'
-
-    # Toolchain / cabal-store / dist-newstyle caches: same keys as the core
-    # job, see there for the rationale on each.
-    - name: Cache GHC/Cabal toolchain
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/ghcup
-        key: ghcup-9.6.4-3.10.2.0-v1
-
-    - name: Setup Haskell
-      uses: haskell-actions/setup@v2
-      with:
-        ghc-version: '9.6.4'
-        cabal-version: '3.10.2.0'
-        enable-stack: false
-      env:
-        GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
-
-    - name: Put pinned GHC/Cabal on PATH
-      run: echo "${{ runner.temp }}/ghcup/.ghcup/bin" >> "$GITHUB_PATH"
-
-    - name: Cache Cabal packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cabal/packages
-          ~/.cabal/store
-        key: ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-        restore-keys: |
-          ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project') }}
-          ${{ runner.os }}-cabal-
-
-    - name: Cache project build directory
-      uses: actions/cache@v4
-      with:
-        path: dist-newstyle
-        key: ${{ runner.os }}-dist-newstyle-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-
-    # Same shape as the core job's test-out cache (see there); own key via
-    # the job-id suffix - this job's test-out holds java-main and the
-    # generated Java lexer/parser it is built from.
-    - name: Cache test outputs
-      id: cache-test-out
-      uses: actions/cache@v4
-      with:
-        path: test-out
-        key: v4-${{ runner.os }}-test-out-${{ github.job }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml') }}
-
-    - name: Update timestamps on cached test outputs
-      run: |
-        # Refresh timestamps so Make sees cached outputs as newer than the
-        # checked-out sources. Safe only because the cache key above is an
-        # exact hash of all generator inputs: a hit means the outputs were
-        # produced from identical sources.
-        if [ -d test-out ]; then
-          echo "Updating timestamps on cached test-out files..."
-          find test-out -type f -exec touch {} +
-        fi
-
-    - name: Update Cabal package list
-      run: cabal update
-
-    - name: Install build tools (Alex and Happy)
-      run: cabal install alex-3.5.4.2 happy-2.2 --installdir=$HOME/.cabal/bin --overwrite-policy=always --install-method=copy
-
-    # Plain build (the -Werror lint gate is the core job's): exactly the
-    # command every make target re-runs, so the restored dist-newstyle stays
-    # warm for them.
-    - name: Build project
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-        cabal build -j
-
-    - name: Run corpus tests
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-
-        # Create results file
-        results_file="test-results.txt"
-        > "$results_file"
-
-        # Function to run a test and capture result
-        run_test() {
-          local test_name="$1"
-          local test_command="$2"
-
-          echo ""
-          echo "=========================================="
-          echo "Running: $test_name"
-          echo "=========================================="
-
-          if eval "$test_command"; then
-            echo "$test_name|PASS" >> "$results_file"
-            echo "✓ $test_name: PASSED"
-          else
-            echo "$test_name|FAIL" >> "$results_file"
-            echo "✗ $test_name: FAILED"
-          fi
-        }
-
-        # Run this job's slice (continue even if some fail; the summary step
-        # below fails the job on any failure).
-        run_test "Java Test Suite" "make test-all-java"
-        run_test "Java Lexer Golden Tests" "make test-lex-java"
-        run_test "Apache Commons Lexical Tests" "make test-lex-commons-lang-all"
-        run_test "Apache Commons Parser Tests" "make test-parse-commons-lang-all"
-
-    - name: Print test results summary
-      run: |
-        results_file="test-results.txt"
-
-        echo ""
-        echo "=========================================="
-        echo "           TEST RESULTS SUMMARY"
-        echo "=========================================="
-        echo ""
-        printf "%-30s | %s\n" "TEST NAME" "RESULT"
-        printf "%-30s-+--------\n" "------------------------------"
-
-        # Track if any test failed
-        any_failed=0
-
-        while IFS='|' read -r test_name result; do
-          if [ "$result" = "PASS" ]; then
-            printf "%-30s | ✓ %s\n" "$test_name" "$result"
-          else
-            printf "%-30s | ✗ %s\n" "$test_name" "$result"
-            any_failed=1
-          fi
-        done < "$results_file"
-
-        echo ""
-        echo "=========================================="
-
-        # Exit with failure if any test failed
-        if [ $any_failed -eq 1 ]; then
-          echo "❌ One or more tests failed!"
-          exit 1
-        else
-          echo "✅ All tests passed!"
-          exit 0
-        fi
-
-    - name: Upload test artifacts
-      if: failure()
-      uses: actions/upload-artifact@v4
-      with:
-        name: test-output-corpus
-        path: |
-          test-results/
-          test-out/
-          happy_log.txt
-        if-no-files-found: ignore
-
-  tutorials:
-    name: Tutorials
-    runs-on: ubuntu-24.04
-    if: *run-ci
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    # Toolchain / cabal-store / dist-newstyle caches: same keys as the core
-    # job, see there for the rationale on each. No test-out cache: the
-    # tutorials build under tutorials/*/ and cache nothing across runs (as
-    # before the job split).
-    - name: Cache GHC/Cabal toolchain
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/ghcup
-        key: ghcup-9.6.4-3.10.2.0-v1
-
-    - name: Setup Haskell
-      uses: haskell-actions/setup@v2
-      with:
-        ghc-version: '9.6.4'
-        cabal-version: '3.10.2.0'
-        enable-stack: false
-      env:
-        GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
-
-    - name: Put pinned GHC/Cabal on PATH
-      run: echo "${{ runner.temp }}/ghcup/.ghcup/bin" >> "$GITHUB_PATH"
-
-    - name: Cache Cabal packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cabal/packages
-          ~/.cabal/store
-        key: ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-        restore-keys: |
-          ${{ runner.os }}-cabal-${{ hashFiles('**/*.cabal', '**/cabal.project') }}
-          ${{ runner.os }}-cabal-
-
-    - name: Cache project build directory
-      uses: actions/cache@v4
-      with:
-        path: dist-newstyle
-        key: ${{ runner.os }}-dist-newstyle-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-
-    - name: Update Cabal package list
-      run: cabal update
-
-    - name: Install build tools (Alex and Happy)
-      run: cabal install alex-3.5.4.2 happy-2.2 --installdir=$HOME/.cabal/bin --overwrite-policy=always --install-method=copy
-
-    # Plain build (the -Werror lint gate is the core job's): the tutorial
-    # Makefiles take rtk, alex, happy, and ghc from this project via
-    # `cabal exec`, so rtk must be built first.
-    - name: Build project
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-        cabal build -j
-
-    # All five tutorials (c-compiler, write-you-a-haskell,
-    # lets-build-a-compiler, pl0-compiler, lisp-interpreter), fail-fast; the
-    # job status is the gate. The c-compiler tutorial and core's test-p are
-    # the only tests that compile and RUN quasi-quotation in pattern /
-    # antiquote mode (see CLAUDE.md), so this job must stay required.
-    - name: Run tutorial test suites
-      run: |
-        export PATH="$HOME/.cabal/bin:$PATH"
-        make tutorials
-
-  # Early-warning canary: build and run the cabal test suites once with the
-  # current GHC series the runner image ships, vs the pinned toolchain above.
-  # New GHC releases promote warnings into -Wall or turn them on by default
-  # (the incomplete-record-selectors promotion went unseen here until the
-  # runner's stock GHC leaked into a build), and the pinned primary job is
-  # blind to those until its pin moves. Deliberately cheap - no make
-  # pipeline, no commons corpus, just cabal build -Werror + cabal test. The
-  # primary job stays authoritative; new warnings surfaced here get fixed
-  # portably (no -Wno-*) or reported, never suppressed.
-  #
-  # rtk's version bounds cap at the GHC series the package is actually
-  # tested with (PVP), so this job relaxes rtk's OWN bounds on the boot
-  # libraries that ship inside the newer GHC. Third-party dependency bounds
-  # stay fully enforced.
-  ghc-latest:
-    name: GHC 9.14 early warning
-    runs-on: ubuntu-latest
-    if: *run-ci
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        submodules: 'recursive'
-
-    # Same pattern as the primary job's toolchain cache, own key. Bump the
-    # -v suffix to force a fresh install.
-    - name: Cache GHC/Cabal toolchain
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/ghcup
-        key: ghcup-9.14.1-3.16.1.0-v1
-
-    - name: Setup Haskell
-      uses: haskell-actions/setup@v2
-      with:
-        ghc-version: '9.14.1'
-        cabal-version: '3.16.1.0'
-        enable-stack: false
-      env:
-        GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
-
-    # See the primary job: the custom prefix needs an explicit PATH entry,
-    # or builds fall back to whatever GHC the image puts on PATH.
-    - name: Put pinned GHC/Cabal on PATH
-      run: echo "${{ runner.temp }}/ghcup/.ghcup/bin" >> "$GITHUB_PATH"
-
-    # Own keys (suffixed with the GHC version) so this job never races the
-    # primary job's cache entries. Both the classic ~/.cabal and the XDG
-    # locations are listed; which one is live depends on the cabal version.
-    - name: Cache Cabal packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cabal/packages
-          ~/.cabal/store
-          ~/.cache/cabal/packages
-          ~/.local/state/cabal/store
-        key: ${{ runner.os }}-cabal-ghc-9.14.1-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-        restore-keys: |
-          ${{ runner.os }}-cabal-ghc-9.14.1-
-
-    - name: Cache project build directory
-      uses: actions/cache@v4
-      with:
-        path: dist-newstyle
-        key: ${{ runner.os }}-dist-newstyle-ghc-9.14.1-${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}
-
-    - name: Update Cabal package list
-      run: cabal update
-
-    - name: Build with -Werror
-      run: >
-        cabal build -j --enable-tests --ghc-options=-Werror
-        --allow-newer=rtk:base,rtk:template-haskell,rtk:containers,rtk:time
-
-    # Identical flags so the build above is reused instead of re-planned.
-    - name: Run cabal test suites
-      run: >
-        cabal test --test-show-details=direct --ghc-options=-Werror
-        --allow-newer=rtk:base,rtk:template-haskell,rtk:containers,rtk:time
+      - uses: actions/checkout@v7
+        with:
+          submodules: ${{ matrix.suite == 'corpus' && 'recursive' || 'false' }}
+          persist-credentials: false
+
+      # Use the actual Ubuntu release, including when ubuntu-latest moves.
+      - name: Identify build environment
+        id: build
+        run: |
+          source /etc/os-release
+          echo "platform=$ID-$VERSION_ID-$RUNNER_ARCH-ghc-$GHC_VERSION-cabal-$CABAL_VERSION" >> "$GITHUB_OUTPUT"
+          echo "project=${{ hashFiles('**/*.cabal', '**/cabal.project', 'cabal.project.freeze') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache GHC/Cabal toolchain
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ghcup
+          key: ${{ steps.build.outputs.platform }}-ghcup-v1
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          enable-stack: false
+          cabal-update: false
+        env:
+          GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
+
+      # The setup action can leave the image's stock GHC first on PATH
+      # when using a custom ghcup prefix.
+      - name: Put pinned GHC/Cabal on PATH
+        run: echo "$RUNNER_TEMP/ghcup/.ghcup/bin" >> "$GITHUB_PATH"
+
+      # Cabal's content-addressed store can reuse older project dependencies.
+      # Only restore dist-newstyle for the exact component layout. Stale
+      # preprocessed modules there can shadow the library during linting.
+      - name: Cache Cabal packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cabal/packages
+            ~/.cabal/store
+            ~/.cache/cabal/packages
+            ~/.local/state/cabal/store
+          key: ${{ steps.build.outputs.platform }}-packages-${{ steps.build.outputs.project }}
+          restore-keys: ${{ steps.build.outputs.platform }}-packages-
+
+      - name: Cache project build directory
+        uses: actions/cache@v6
+        with:
+          path: dist-newstyle
+          key: ${{ steps.build.outputs.platform }}-dist-newstyle-${{ steps.build.outputs.project }}
+
+      # Core and corpus compile different outputs. Refresh timestamps only
+      # on an exact match. A fallback key could hide stale files from Make.
+      - name: Cache test outputs
+        if: matrix.suite == 'core' || matrix.suite == 'corpus'
+        id: test-cache
+        uses: actions/cache@v6
+        with:
+          path: test-out
+          key: ${{ steps.build.outputs.platform }}-test-out-${{ matrix.suite }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml', '.github/scripts/run-tests.sh') }}
+
+      - name: Update timestamps on cached test outputs
+        if: steps.test-cache.outputs.cache-hit == 'true'
+        run: find test-out -type f -exec touch {} +
+
+      - name: Verify toolchain and update Cabal package list
+        run: |
+          ghc --version
+          cabal --version
+          test "$(ghc --numeric-version)" = "$GHC_VERSION"
+          test "$(cabal --numeric-version)" = "$CABAL_VERSION"
+          cabal update
+
+      - name: Install Alex and Happy
+        if: matrix.suite != 'ghc-latest'
+        run: |
+          cabal install alex-3.5.4.2 happy-2.2 --installdir="$HOME/.cabal/bin" --overwrite-policy=always --install-method=copy
+          echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
+
+      - name: Build with linting
+        if: matrix.suite == 'core'
+        run: cabal build --ghc-options=-Werror --enable-tests -j
+
+      - name: Build project
+        if: matrix.suite == 'corpus' || matrix.suite == 'tutorials'
+        run: cabal build -j
+
+      - name: Run ${{ matrix.suite }} tests
+        if: matrix.suite == 'core' || matrix.suite == 'corpus'
+        run: bash .github/scripts/run-tests.sh "${{ matrix.suite }}"
+
+      - name: Run tutorial test suites
+        if: matrix.suite == 'tutorials'
+        run: make tutorials
+
+      # Only relax RTK's own bounds on GHC boot libraries for the canary.
+      - name: Build with linting and run Cabal suites
+        if: matrix.suite == 'ghc-latest'
+        run: |
+          flags=(--ghc-options=-Werror --allow-newer=rtk:base,rtk:template-haskell,rtk:containers,rtk:time)
+          cabal build -j --enable-tests "${flags[@]}"
+          cabal test --test-show-details=direct "${flags[@]}"
+
+      - name: Upload test artifacts
+        if: failure() && (matrix.suite == 'core' || matrix.suite == 'corpus')
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output-${{ matrix.suite }}
+          path: |
+            test-results/
+            test-out/
+            happy_log.txt
+          if-no-files-found: ignore
