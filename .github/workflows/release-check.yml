@@ -1,0 +1,55 @@
+name: Release check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-check:
+    runs-on: ubuntu-24.04
+    env:
+      GHC_VERSION: '9.6.4'
+      CABAL_VERSION: '3.10.2.0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          enable-stack: false
+          cabal-update: false
+        env:
+          GHCUP_INSTALL_BASE_PREFIX: ${{ runner.temp }}/ghcup
+
+      - name: Build and test the source distribution and generate Hackage docs
+        run: |
+          export PATH="$RUNNER_TEMP/ghcup/.ghcup/bin:$PATH"
+          test "$(ghc --numeric-version)" = "$GHC_VERSION"
+          test "$(cabal --numeric-version)" = "$CABAL_VERSION"
+          cabal update
+          make release-check
+
+      - name: Check both archives before upload
+        working-directory: test-out/release-check
+        run: |
+          tar -tzf rtk-*.tar.gz > /dev/null
+          tar -tzf rtk-*/dist-newstyle/rtk-*-docs.tar.gz > /dev/null
+
+      - name: Upload source distribution
+        uses: actions/upload-artifact@v7
+        with:
+          path: test-out/release-check/rtk-*.tar.gz
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload Hackage documentation
+        uses: actions/upload-artifact@v7
+        with:
+          path: test-out/release-check/rtk-*/dist-newstyle/rtk-*-docs.tar.gz
+          archive: false
+          if-no-files-found: error

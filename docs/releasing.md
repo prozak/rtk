@@ -16,13 +16,28 @@ least once; the caveats at the bottom all actually happened.
 
 ## 2. Pre-flight
 
+For a clean build on GitHub, open **Actions → Release check → Run workflow**
+and select the branch to verify. To check the exact tag from step 1, set
+`V` to the release version without the leading `v` and run
+
+```bash
+gh workflow run release-check.yml --ref "v${V}"
+```
+
+Verify the commit on the run page, then download `rtk-<V>.tar.gz` and
+`rtk-<V>-docs.tar.gz` from **Artifacts**.
+The workflow runs only on manual request and never publishes to Hackage.
+
+To run the same checks locally, use
+
 ```bash
 make release-check
 ```
 
-Runs `cabal check`, builds the sdist, rebuilds + runs both cabal test suites
-from the unpacked tarball, and builds Hackage-format haddocks. Also eyeball
-the tarball for release-specific files: `tar tzf .../rtk-<V>.tar.gz`.
+Both paths run `cabal check`, build the sdist, rebuild and run both Cabal
+test suites from the unpacked tarball, and build Hackage-format Haddocks.
+Inspect the source archive for release-specific files with
+`tar tzf rtk-<V>.tar.gz`.
 
 ## 3. Candidate → review → publish
 
