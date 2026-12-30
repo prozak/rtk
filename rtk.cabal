@@ -6,6 +6,12 @@ Description:         RTK (Rewrite ToolKit) generates Alex lexer and Happy parser
                      files from grammar specifications. It supports quasi-quotation
                      for embedding parsed syntax in Haskell code.
                      .
+                     The Java example uses quasi-quoted patterns to count and
+                     rewrite comparisons such as @name == null@. Moving @null@
+                     to the left changes the number of right-hand matches
+                     from two to zero. Run @make test-java-rewrite@ from the
+                     root of a Git checkout to try it.
+                     .
                      Projects that compile the generated modules need to depend on
                      @array@ and @syb@ (lexer and parser), plus @containers@ and
                      @template-haskell@ for the generated quasi-quoter; see the

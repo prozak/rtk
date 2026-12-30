@@ -4,6 +4,32 @@
 
 RTK generates parser and rewrite facilities from grammar specifications. It produces Alex lexer and Happy parser files, with support for quasi-quotation to embed parsed syntax directly in Haskell code.
 
+## Try a Java rewrite
+
+The [executable example](test-grammars/java-rewrite-test.hs) parses a Java
+block and rewrites two conditions in Haskell. It needs no JDK.
+
+| Condition | Before | After |
+| --- | --- | --- |
+| `if` | `name == null` | `null == name` |
+| `while` | `cursor != null` | `null != cursor` |
+
+The query counts comparisons with `null` on the right. It finds two before
+the rewrite and zero afterwards. Both comparisons are still there, with
+`null` on the left.
+
+Run the test from the root of a Git checkout on a Unix-like system with
+GNU Make, `awk` and the [Haskell build tools](#building-from-source) on
+your `PATH`. For a fresh Cabal setup, run `cabal update` first.
+
+```bash
+make test-java-rewrite
+```
+
+Look for `All rewrite recipe tests passed!`. The
+[walkthrough](docs/java-quasi-quotation-tests.md#rewriting-parsed-java-qq-patterns--syb)
+explains which expressions match the rule. [Background](https://github.com/prozak/rtk/issues/199)
+
 ## Features
 
 - **Grammar Specifications**: Define languages using `.pg` grammar files
@@ -158,8 +184,8 @@ including a C compiler and a port of Peter Norvig's lis.py Lisp interpreter
 Requirements:
 - GHC >= 9.4
 - Cabal >= 3.8
-- Alex
-- Happy
+- Alex 3.5.x
+- Happy 2.2.x
 
 ```bash
 cabal build
