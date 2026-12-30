@@ -1,98 +1,115 @@
-# RTK - Rewrite ToolKit
+# RTK — Rewrite ToolKit for Haskell
 
 [![Hackage](https://img.shields.io/hackage/v/rtk.svg)](https://hackage.haskell.org/package/rtk)
 
-RTK generates parser and rewrite facilities from grammar specifications. It produces Alex lexer and Happy parser files, with support for quasi-quotation to embed parsed syntax directly in Haskell code.
+RTK is a Haskell parser generator that lets you match and rewrite code in
+the language's own syntax. From one `.pg` grammar it generates an Alex
+lexer, a Happy parser, abstract syntax tree (AST) types and quasiquoters.
+Add `--generate-pp` for a pretty-printer.
 
-## Try a Java rewrite
+## Rewrite Java in Haskell
 
-The [executable example](test-grammars/java-rewrite-test.hs) parses a Java
-block and rewrites two conditions in Haskell. It needs no JDK.
+The [executable example](test-grammars/java-rewrite-test.hs) rewrites two
+conditions in a Java block using Haskell. It needs no JDK.
 
 | Condition | Before | After |
 | --- | --- | --- |
 | `if` | `name == null` | `null == name` |
 | `while` | `cursor != null` | `null != cursor` |
 
-The query counts comparisons with `null` on the right. It finds two before
-the rewrite and zero afterwards. Both comparisons are still there, with
-`null` on the left.
+The rule uses the quasiquoter RTK generates from the
+[Java grammar](test-grammars/java.pg).
 
-Run the test from the root of a Git checkout on a Unix-like system with
-GNU Make, `awk` and the [Haskell build tools](#building-from-source) on
-your `PATH`. For a fresh Cabal setup, run `cabal update` first.
+```haskell
+{-# LANGUAGE QuasiQuotes #-}
 
-```bash
+import qualified JavaQQ as J
+import qualified JavaParser as JP
+
+yoda :: JP.Expression -> JP.Expression
+yoda [J.expression| $Expression:x == null |] = [J.expression| null == $Expression:x |]
+yoda [J.expression| $Expression:x != null |] = [J.expression| null != $Expression:x |]
+yoda e = e
+```
+
+On the left, `$Expression:x` captures the operand. On the right, it inserts
+the same subtree into the new comparison.
+
+The example uses `everywhere (mkT yoda)` to visit each expression in the
+block. The query counts comparisons with `null` on the right. It finds
+**two matches before the rewrite and zero after**. Both comparisons remain,
+with `null` on the left. The test also checks the entire tree against the
+expected Java block.
+
+### Run the example
+
+You'll need Git, GNU Make, `awk`, GHC and cabal-install on a Unix-like system.
+The commands below use the [CI toolchain](.github/workflows/ci.yml)
+(GHC 9.6.4 and cabal-install 3.10.2.0). Put Cabal's executable directory
+on your `PATH` and start outside any Cabal project.
+
+```sh
+cabal update
+cabal install alex-3.5.4.2 happy-2.2
+git clone https://github.com/prozak/rtk.git
+cd rtk
 make test-java-rewrite
 ```
 
-Look for `All rewrite recipe tests passed!`. The
-[walkthrough](docs/java-quasi-quotation-tests.md#rewriting-parsed-java-qq-patterns--syb)
-explains which expressions match the rule. [Background](https://github.com/prozak/rtk/issues/199)
+If you already have the checkout and tools, run `make test-java-rewrite`
+from the repository root. It builds RTK locally and runs the test. Look for
+`All rewrite recipe tests passed!`.
 
-## Features
+The [walkthrough](docs/java-quasi-quotation-tests.md#rewriting-parsed-java-qq-patterns--syb)
+explains how to visit every expression and which operands the pattern matches.
+[Background on the example](https://github.com/prozak/rtk/issues/199)
 
-- **Grammar Specifications**: Define languages using `.pg` grammar files
-- **Lexer Generation**: Generates Alex (`.x`) lexer specifications
-- **Parser Generation**: Generates Happy (`.y`) parser specifications
-- **Quasi-Quotation**: Embed parsed syntax in Haskell via Template Haskell
-- **Self-Hosting**: RTK parses grammar files with the parser it generated
-  from its own grammar description (`test-grammars/grammar.pg`) — by default.
-  The hand-written front end is kept as a reference oracle behind
-  `--use-handwritten`; see [BOOTSTRAP.md](BOOTSTRAP.md)
+To try another language, [build a Lisp interpreter](tutorials/lisp-interpreter/README.md),
+[compile a C subset to x86-64](tutorials/c-compiler/README.md) or
+[browse the tutorials](tutorials/README.md).
 
-## Installation
+## Install the generator
 
-```bash
+For your own project, install [RTK from Hackage](https://hackage.haskell.org/package/rtk)
+outside the source checkout. To compile the generated files, you also need
+[Alex and Happy](#run-the-example) on your `PATH`.
+
+```sh
 cabal update
 cabal install rtk
 ```
 
-## Usage
+### Generate a parser
 
-Generate lexer and parser from a grammar file:
+Save the [example grammar](#grammar-format) as `Calc.pg`. The grammar
+header supplies the module prefix `Calc`. Use Alex and Happy to compile
+the generated specifications.
 
-```bash
-rtk <grammar-file>.pg <output-directory>
+```sh
+rtk Calc.pg gen
+alex -g gen/CalcLexer.x -o gen/CalcLexer.hs
+happy gen/CalcParser.y --ghc -o gen/CalcParser.hs
 ```
 
-This creates:
-- `<Grammar>Lexer.x` - Alex lexer specification
-- `<Grammar>Parser.y` - Happy parser specification
-- `<Grammar>QQ.hs` - Quasi-quoter module
+In general, use `rtk <grammar-file>.pg <output-directory>`. Here RTK also
+writes `gen/CalcQQ.hs` for quasi-quotation. The AST types live in the parser
+module.
 
-Then compile with Alex and Happy:
+### Print an AST as source
 
-```bash
-alex <Grammar>Lexer.x -o <Grammar>Lexer.hs
-happy <Grammar>Parser.y --ghc -o <Grammar>Parser.hs
-```
+`rtk --generate-pp Calc.pg gen` also writes `gen/CalcPP.hs`. Its
+`pp<Type>` functions turn ASTs back into source. The printer discards
+ignored comments and whitespace. Grouping can change when the grammar
+drops parentheses, so check that the printed text parses to the same tree.
 
-#### Optional: a pretty-printer (`--generate-pp`)
-
-`--generate-pp` writes a fifth, opt-in artifact `<Grammar>PP.hs`: a
-`base`-only module of `pp<Type>` functions that turn a parsed AST back into
-source text. It guarantees only the *semantic* round-trip
-`parse (print ast) == ast`, never byte-faithful reproduction: comments and the
-original whitespace are lost because the AST is lossy. The flag is off by
-default, so output is unchanged unless you ask for it.
-
-Two layouts are available via `--pp-layout`:
-
-- `flat` (default) — one space between tokens, no indentation; correct, not
-  pretty.
-- `block` — indents and line-breaks bracket-structured languages (C-like
-  braces, PL/0-style `begin`/`end`) so output reads like hand-written source.
-  Indentation is derived structurally from statement/declaration lists, so it
-  adds no parentheses and degrades to flat for grammars without such lists.
-
-Layout is whitespace, so `block` never changes the parse — it is heuristic
-readability, and the round-trip guarantee holds in either mode.
+Choose `--pp-layout=flat` (the default) for space-separated tokens or
+`--pp-layout=block` to indent statement lists in languages such as C and
+PL/0. See the [round-trip tests](test-grammars/pp-roundtrip-test.hs) for
+examples.
 
 ### Using the generated code
 
-The generated modules are compiled as part of *your* project, so your project
-must depend on the packages they use:
+Compile the generated modules in your own project with these dependencies.
 
 - `array` — runtime support for the Alex lexer and the Happy parser tables
 - `syb` — the generated parser and quasi-quoter use `Data.Generics`
@@ -100,19 +117,11 @@ must depend on the packages they use:
 - `template-haskell` — the quasi-quoter builds `Language.Haskell.TH` splices
 
 If you only use the lexer and parser (no quasi-quotation), `array` and `syb`
-are enough. A typical `build-depends` line for code that uses all three
-generated modules:
+are enough. For all three modules, use this Cabal dependency list.
 
 ```
 build-depends: base, array, syb, containers, template-haskell
 ```
-
-The quasi-quoter is also the rewrite facility: quasi-quoted patterns as
-match arms plus SYB's `everywhere`/`everything` rewrite and query parsed
-ASTs with no further API — see "Rewriting parsed Java" in
-[docs/java-quasi-quotation-tests.md](docs/java-quasi-quotation-tests.md)
-for the worked recipe (rtk's own pipeline and the
-write-you-a-haskell tutorial use the same shape).
 
 ## Grammar Format
 
@@ -120,10 +129,10 @@ Grammar files use a simple specification format. Each file starts with a
 `grammar 'Name';` header. A rule is a syntax rule if its name begins with an
 uppercase letter and a lexical rule if it begins with a lowercase letter.
 A rule may carry an optional `Type:` data-type annotation before its name
-(as in `Int: num = …` below — the rule name is `num`; `Int` is the
+(in `Int: num = …` below, `num` is the rule name and `Int` is the
 annotation). `'…'` matches a string literal, `[…]` a character class, and
 `* + ?` denote repetition. Constructors for the AST are generated
-automatically — there are no inline semantic actions.
+automatically without inline semantic actions.
 
 ```
 grammar 'Calc';
@@ -143,7 +152,7 @@ Ignore: ws  = [ \t\n]+ ;
 By default the constructor generated for an alternative is positional
 (`Ctr__<Rule>__<index>`), so inserting or reordering alternatives silently
 renames constructors. An alternative may opt in to a stable name with a
-leading label:
+leading label. Here `Add` and `Sub` name the first two alternatives.
 
 ```
 Expr = Add: Expr '+' Term
@@ -151,10 +160,9 @@ Expr = Add: Expr '+' Term
      | Term ;
 ```
 
-generates `data Expr = Add RtkPos Expr Term | Sub RtkPos Expr Term |
-Ctr__Expr__0 RtkPos Term | ...` — code and quasi-quote patterns written
-against `Add`/`Sub` survive grammar edits. The label binds tighter than `|`
-and names exactly one alternative; it also works inside parenthesized
+RTK generates `data Expr = Add RtkPos Expr Term | Sub RtkPos Expr Term | ...`.
+Patterns written against `Add` and `Sub` survive reordering. A label binds
+tighter than `|` and names one alternative. It also works inside parenthesized
 groups (`(Pair: key '=' value)*` names the extracted group's constructor).
 Unlabeled alternatives keep their generated names. Explicit names must
 start with an uppercase letter, must be unique across the whole grammar
@@ -163,29 +171,20 @@ start with an uppercase letter, must be unique across the whole grammar
 it passes a value through and produces no constructor. rtk rejects each of
 these with a positioned diagnostic.
 
-See `test-grammars/grammar.pg` for the grammar language described in itself —
-that file is the authoritative definition of the grammar language: rtk parses
-your grammar with the parser it generated from it (self-hosting).
-
 ## Example Grammars
 
-The `test-grammars/` directory contains example grammars:
-- `java.pg` - Java language grammar
-- `grammar.pg` - Grammar for the grammar language itself (bootstrap)
-- `haskell.pg` - Haskell subset grammar
-
-The `tutorials/` directory contains self-contained projects built with RTK,
-including a C compiler and a port of Peter Norvig's lis.py Lisp interpreter
-(quasi-quotation for special-form dispatch and macro expansion); see
-[tutorials/README.md](tutorials/README.md).
+- [Java](test-grammars/java.pg) supplies the syntax for the rewrite above.
+- [Haskell subset](test-grammars/haskell.pg) shows a smaller grammar.
+- [RTK's own grammar](test-grammars/grammar.pg) defines the `.pg` format.
+  RTK parses grammar files with its own generated parser by default.
+  See [self-hosting](BOOTSTRAP.md) for the handwritten reference parser
+  and the `--use-handwritten` switch.
 
 ## Building from Source
 
-Requirements:
-- GHC >= 9.4
-- Cabal >= 3.8
-- Alex 3.5.x
-- Happy 2.2.x
+Use GHC 9.4 through 9.14, cabal-install 3.8 or later, Alex 3.5.x and Happy
+2.2.x. See [the example setup](#run-the-example) for the versions used in
+CI. Run these commands at the repository root.
 
 ```bash
 cabal build
