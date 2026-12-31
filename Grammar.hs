@@ -9,9 +9,9 @@ import qualified GrammarParser as GP
 -- a bare 'GP.Lit', and that literal's content is the token's only spelling.
 -- This is the one place terminal text is reconstructed from a lexical clause;
 -- both the generated parser's error messages ('GenY.genShowToken') and the
--- generated pretty-printer ('GenPP') reuse it. A rule whose clause is not a
--- bare literal has no single spelling, so 'Nothing' is returned and callers
--- fall back to the rule name.
+-- generated pretty-printer ('GenPP') reuse it. For other clauses we return
+-- 'Nothing'. A parser diagnostic can use the token name, but a printer
+-- needs a known spelling for text discarded by the parser.
 literalTokenText :: LClause -> Maybe String
 literalTokenText (GP.Lit _ (GP.Str _ s)) = Just s
 literalTokenText _                       = Nothing

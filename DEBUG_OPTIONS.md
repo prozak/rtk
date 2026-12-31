@@ -155,6 +155,15 @@ child into its parent's rule. This preserves the grouping in `(A | B)*`
 and `A (B C)` in the grammar language. If `'(' Expr ')'` builds its own
 constructor, that constructor's printer emits the delimiters directly.
 
+The parser discards fields marked with `!` and separators after `~`.
+Both layouts can reconstruct a literal such as `','` or a named token
+defined by a single literal, such as `comma = ',' ;`. For other spellings,
+`--generate-pp` and `--debug-pp-spec` report the rule and symbol that
+would lose text. For example, keep `ident` as a field by removing `!`
+from `!ident`. If `sep = ',' | ';' ;`, use a fixed separator in
+`Items = Item+ ~ ',' ;` or store the choice in the tree.
+Lexer `Ignore:` rules and generation without a printer are unaffected.
+
 The target is `parse (print ast) == ast`. Check this on your own inputs,
 especially for ambiguous grammars, other discarded delimiters or token
 conversions that lose the original spelling. Ignored comments and original

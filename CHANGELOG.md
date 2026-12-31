@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- Both printer layouts now report an error when an ignored symbol or
+  list separator has no known literal spelling. Previously the printer
+  could emit the rule name as source text (#265).
 - The generated grammar lexer now accepts a final `#` comment without a
   trailing newline (#188) and CRLF line endings (#208), matching the
   handwritten lexer.

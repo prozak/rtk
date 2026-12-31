@@ -57,9 +57,8 @@ returning that type. Inspect the clauses of each `STSeq` in `STAltOfSeq`.
 Use `needGenereateAlt` for the first row. A plain `SSId` can build a real
 constructor even if its type is shared. Never treat it as a lift. Only add
 edges between syntax rules of the same type. Confirm both delimiters with
-`Grammar.literalTokenText` on fixed keyword rules. A fallback rule name from
-`ignoreLiteral` is insufficient evidence. A production like `'(' Expr ')'`
-already owns a constructor and prints its own parentheses.
+`Grammar.literalTokenText` on fixed keyword rules. A production like
+`'(' Expr ')'` already owns a constructor and prints its own parentheses.
 
 Keep real pass-throughs in list proxies and synthesized type covers. Ignore
 splice constructors via `isAntiConstructor` and identify synthetic start
