@@ -24,13 +24,14 @@ import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
 
 import Diagnostics (Diagnostic (..), SourcePos (..), renderDiagnostic)
-import Frontend (grammarRules, ruleClause, ruleName, rulePos, ruleTypeName)
+import Frontend (grammarImports, grammarRules, ruleClause, ruleName, rulePos, ruleTypeName)
 import GenPP (PPLayout(..), genPP)
 import GenX (isAlexEscape)
 import Grammar (isClauseSeqLifted)
 import GrammarParser (Clause)
 import GrammarQQ (clause)
 import Lexer (AlexPosn (..), PosToken (..), Token (..))
+import qualified Lexer as L
 import Normalize (fillConstructorNames, normalizeTopLevelClauses)
 import Syntax
 import StrQuote (str)
@@ -188,11 +189,9 @@ tokenProcessingTests = TestList
         assertEqual "" [PosToken (AlexPn 0 1 1) (BigStr "\"\"\"a\nb\"\"\"")]
                        (catBigstrs [ PosToken (AlexPn 0 1 1) (BigStr "\"\"\"a\"\"\"")
                                    , PosToken (AlexPn 9 2 1) (BigStr "\"\"\"b\"\"\"") ])
-    , TestLabel "processTokens merges big strings and leaves literals raw" $ TestCase $
-        -- escape processing happens on the parsed AST
-        -- (Frontend.cleanGrammarTokens), not here
-        assertEqual "" (map at [StrLit "'\\''", BigStr "\"\"\"a\nb\"\"\""])
-                       (processTokens (map at [StrLit "'\\''", BigStr "\"\"\"a\"\"\"", BigStr "\"\"\"b\"\"\""]))
+    , TestLabel "processTokens preserves literal text and block boundaries" $ TestCase $ do
+        let tokens = map at [StrLit "'\\''", BigStr "\"\"\"a\"\"\"", BigStr "\"\"\"b\"\"\""]
+        assertEqual "" tokens (processTokens tokens)
     , TestLabel "a '\\f' keyword survives to the generated lexer" testFormFeedReachesLexer
     , TestLabel "a backslash in a character class is emitted Alex-escaped" testBackslashClassEscaped
     , TestLabel "character class escapes stop at the right bracket" testClassBoundaries
@@ -985,6 +984,7 @@ testCtorLabelFrontEndEquality = TestCase $ do
 selfHostedFrontEndTests :: Test
 selfHostedFrontEndTests = TestList
     [ TestLabel "grammar line endings" testGrammarLineEndings
+    , TestLabel "imports block" testImportsBlock
     , TestLabel "parse errors carry a structured position" $ TestCase $
         -- ';' missing after the grammar declaration. The generated parser
         -- encodes the position as "LINE:COL:message" and parseWithGenerated
@@ -1026,6 +1026,39 @@ selfHostedFrontEndTests = TestList
                 "defined more than once" `isInfixOf` diagMessage d
                 && "line 2, column 1" `isInfixOf` diagMessage d
     ]
+
+-- The parsed GrammarImports node stores plain text, so inspect the two
+-- scanners directly for the opening delimiters' positions.
+testImportsBlock :: Test
+testImportsBlock = TestList $
+    TestLabel "block positions" (TestCase $ do
+        gen <- either assertFailure pure (GL.scanTokens adjacent)
+        ref <- either (assertFailure . show) pure (L.scanTokens adjacent)
+        let expected = [(2, 9), (3, 3)]
+        assertEqual "generated" expected
+            [(l,c) | GL.PosToken (GL.AlexPn _ l c) (GL.Tk__bigstr _) <- gen]
+        assertEqual "hand-written" expected
+            [(l,c) | PosToken (AlexPn _ l c) (BigStr _) <- ref])
+    : [ TestLabel label $ TestList
+          [ TestLabel "one block with two imports" $ TestCase $ do
+                g <- either (assertFailure . show) pure (parseSrc single)
+                assertEqual "imports text" imports (grammarImports g)
+                artifacts <- either (assertFailure . show) pure (normalizeParsedGrammar g >>= artifactsFor)
+                case lookup "DemoLexer.x" artifacts of
+                    Just spec -> assertBool "lexer imports" (imports `isInfixOf` spec)
+                    Nothing -> assertFailure "missing lexer"
+          , TestLabel "extra block" $ TestCase $
+                expectDiagnostic "second imports block" (parseSrc adjacent) $ \d ->
+                    assertEqual "second opening delimiter" (Just (SourcePos 3 3)) (diagPos d)
+          ]
+      | (label, parseSrc) <- [("generated", parseGrammarSourceGenerated),
+                              ("hand-written", parseGrammarSource)] ]
+  where
+    header = "grammar 'Demo';\nimports "
+    block s = "\"\"\"" ++ s ++ "\"\"\""
+    imports = "import Data.List\nimport Data.Maybe"
+    single = header ++ block imports ++ "\nS = 'x' ;"
+    adjacent = header ++ block "import Data.List" ++ "\n  " ++ block "import Data.Maybe" ++ "\nS = 'x' ;"
 
 -- Keep the input in memory so the host cannot translate CRLF to LF.
 -- The first line ends outside a comment, the second inside one.

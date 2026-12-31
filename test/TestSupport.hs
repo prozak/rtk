@@ -33,14 +33,13 @@ import Normalize (fillConstructorNames, normalizeTopLevelClauses)
 import Parser (parse)
 import StringLiterals (normalizeStringLiterals)
 import Syntax
-import TokenProcessing (processTokens)
 
--- | The hand-written reference front end: lexing, token post-processing,
+-- | The hand-written reference front end: lexing,
 -- parsing and the shared token-text cleanup. Both front ends produce the
 -- GENERATED AST ('GP.Grammar'); the pipeline has no other parsed-grammar
 -- representation.
 parseGrammarSource :: String -> Either Diagnostic GP.Grammar
-parseGrammarSource src = cleanGrammarTokens <$> (scanTokens src >>= (parse . processTokens))
+parseGrammarSource src = cleanGrammarTokens <$> (scanTokens src >>= parse)
 
 -- | The self-hosted front end (the default): the same job as
 -- 'parseGrammarSource', done by the lexer/parser RTK generated from

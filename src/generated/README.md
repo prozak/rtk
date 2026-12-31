@@ -12,7 +12,7 @@ grammar source
    │
    ├── default:            GrammarLexer.x ──▶ GrammarParser.y ─┐
    │                                                           ├─▶ generated AST (GP.Grammar)
-   └── --use-handwritten:  Lexer.x ──catBigstrs──▶ Parser.y ───┘        │
+   └── --use-handwritten:  Lexer.x ──────────────▶ Parser.y ───┘        │
                                                                 Frontend.cleanGrammarTokens
                                                                         │
                                                                         ▼
@@ -98,7 +98,6 @@ in `BOOTSTRAP.md` for the two-phase workflow.
 
 ## Known divergences (documented, accepted)
 
-See `BOOTSTRAP.md` for the full list: parse-error *wording* differs (same
-structured position), no nested `/* /* */ */` comments (GitHub issue #25),
-and concatenation of adjacent `"""…"""` blocks exists only on the reference
-path.
+Both front ends require a single block after `imports`. The remaining
+differences concern parse-error wording and nested `/* /* */ */` comments
+(GitHub issue #25). See [BOOTSTRAP.md](../../BOOTSTRAP.md#known-divergences-accepted-and-documented).

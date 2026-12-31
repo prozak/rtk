@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- The handwritten grammar parser now rejects a second triple-quoted block
+  after `imports`, matching the default parser. Put multiple imports inside
+  one block. Library users who need the old join can call `catBigstrs`
+  explicitly (#256).
 - Both printer layouts now report an error when an ignored symbol or
   list separator has no known literal spelling. Previously the printer
   could emit the rule name as source text (#265).
