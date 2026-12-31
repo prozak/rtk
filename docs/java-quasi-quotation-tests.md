@@ -206,14 +206,14 @@ this boundary.
 
 ### Scalar vs. list metavariables
 
-`$Type:x` binds a single node when the type's splice is scalar and a
-whole list when the splice was registered by a list rule (`Type*`) — in
-pattern context a list metavariable binds the entire remaining list, in
-expression context it prepends a list. A type whose splice is list-shaped
-cannot bind a lone (scalar) occurrence: the metavariable then matches
-nothing and GHC reports the variable as unbound. Check the generated
-`JavaQQ.hs`: `anti<Type>Pat` taking `[Type]` means list-shaped,
-`Type` means scalar.
+The Java grammar defines `AnnotationList = Annotation* ;`. Use
+`$Annotation:a` for one annotation and `$AnnotationList:anns` for the
+whole list. Both forms work regardless of declaration order.
+
+In a pattern, a list metavariable must stand for the entire list, which
+can be empty here. In an expression, a list splice can appear between
+individual elements. For patterns, the generated `JavaQQ.hs` uses
+`antiAnnotationPat` for one node and `anti_List_AnnotationPat` for a list.
 
 ## Extending Tests
 

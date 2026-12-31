@@ -15,9 +15,7 @@ grammar 'Calc';
 # for now a calc program is just a statement list.
 Prog = StmtList ;
 
-# NOTE: StmtList must be normalized BEFORE Stmt: RTK allows one anti-quote
-# shape per AST type (scalar or list), and statement anti-quotes should be
-# the list shape ($body binds/splices a whole [Stmt]).
+# $body binds or splices the entire [Stmt]. Use $s1 for a single Stmt.
 @shortcuts(body)
 StmtList = Stmt+ ~ ';' ;
 
@@ -45,9 +43,8 @@ Expr: Factor = '(' ,Expr ')'
              | Lit
              | Var ;
 
-# Declared after the Expr cascade, so expression anti-quotes keep the
-# scalar shape: $e1 is one Expr, and print($e1, $e2) is a fixed
-# two-argument pattern.
+# print($e1, $e2) matches exactly two arguments. Use $ExprList:args
+# to bind all the arguments regardless of arity.
 ExprList = Expr+ ~ ',' ;
 
 Lit = num ;

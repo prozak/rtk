@@ -2,6 +2,11 @@
 
 **Status:** ✅ Complete - Construction, splicing, and pattern matching all working
 
+The snippets below describe the original implementation. Since
+[#162](https://github.com/prozak/rtk/issues/162), the anti-rule cache
+distinguishes scalar and list splices for each type. See the
+[current examples](java-quasi-quotation-tests.md#scalar-vs-list-metavariables).
+
 ## Problem
 
 Java grammar quasi-quotation only supported construction (`[expression| x + y |]`), but failed for splicing (`[expression| $Expression:e + 1 |]`) and pattern matching.

@@ -307,13 +307,10 @@ or QQ cannot express the step):
   arms) and `clauseNullable`'s table: `GP.Star{}`-style wildcards already
   read best; QQ arms would only add unused metavariables.
 - Anything binding a scalar `Name` (`allIdRefs`, `ctorLabels`,
-  `checkSimple`'s lifted-ref arm): grammar.pg's `Name` splices are
-  list-shaped — `IdList = Name* ~ ','` registers `Anti_Name` first, and
-  the per-type anti-rule cache keeps the list flavor — so a scalar
-  `$Name:n` pattern binds nothing (the metavariable becomes a literal
-  `Anti_Name` sub-pattern; using `n` is a compile error). Making scalar
-  and list anti functions coexist per type would be a GenQ feature
-  (golden-churning), out of 8d's refactoring scope.
+  `checkSimple`'s lifted-ref arm). At the time of 8d, registering
+  `IdList` first prevented scalar `Name` splices. The fix for
+  [#162](https://github.com/prozak/rtk/issues/162) now lets `$Name:n`
+  and `$IdList:ns` coexist.
 - The doc's original `removeOpts` sketch (`[cl| $c ? |] → [cl| ( | $c ) |]`):
   the pre-pass no longer exists and the generated AST cannot represent
   the empty alternative; the MATCH side lives on in `checkSoleElement`'s

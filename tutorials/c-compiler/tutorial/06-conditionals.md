@@ -47,14 +47,11 @@ Declarations are only reachable through `BlockItem`, so
 `declare_statement` test), not in a later pass. LALR-wise the split is free:
 `int` anchors a declaration, and no statement starts with it.
 
-There is a second, RTK-specific payoff. RTK gives each AST type **one
-antiquote shape** — list if the type appears under a `*` rule, scalar
-otherwise (see the README's
-[known limitations](../README.md#known-rtk-limitations-to-design-around)).
-Through stage 5, `Statement` was the list type (`$stmts` bound the whole
-body). Now `BlockItem` holds the list and `Statement` drops to scalar shape —
-exactly what if/else needs: `$s1` and `$s2` bind one branch each in the
-codegen patterns below.
+Through stage 5, `$stmts` bound a list of statements. It now binds the
+whole function body as a list of `BlockItem` values, including declarations.
+In the if/else patterns below, `$s1` and `$s2` each bind one `Statement`.
+The grammar's shortcuts select the element or list rule independently of
+the order in which those rules appear.
 
 ## 2. The dangling else — a conflict on purpose
 
@@ -128,8 +125,7 @@ anywhere.
 > The statement form and the expression form are the *same* diamond — the only
 > difference is that the expression's branches each leave a value in `%eax`.
 
-The if/else patterns are the first users of `Statement`'s new scalar shape
-([`Codegen.hs`](../Codegen.hs)):
+The if/else pattern in [`Codegen.hs`](../Codegen.hs) binds both branches:
 
 ```haskell
 genStatement [statement| if ( $e ) $s1 else $s2 |] = do
@@ -213,9 +209,8 @@ suite.
 | `Codegen.hs` | frame + load/store | jump diamonds: `genStatement` if/else (scalar `$s1`/`$s2` patterns), `genCond` |
 | `asm.pg` / `Emit.hs` | — | unchanged — stage 4's jumps suffice |
 
-The structural step was in the *grammar*, not the code generator: a
-deliberate, documented, pinned parsing conflict — and a type changing
-antiquote shape as a side effect of where it sits in the rules.
+The grammar now distinguishes declarations from statements and pins the
+dangling-else conflict. The code generator can reuse the jumps from stage 4.
 
 ## Next
 

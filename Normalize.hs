@@ -264,9 +264,7 @@ isSymmacroOption _             = False
 -- Repetition and option shapes are matched with rtk's own quasi-quoter
 -- ([clause| $cl1 * ~ $cl2 |] is the shape in grammar syntax; see Frontend's
 -- module notes for the metavariable convention). The constructor spelling
--- stays where it reads better: wildcard tests like GP.Lifted{}, and arms
--- that bind a scalar Name, which the quoter cannot (grammar.pg's Name
--- splices are list-shaped, registered by IdList).
+-- stays where it reads better, such as wildcard tests like GP.Lifted{}.
 --------------------------------------------------------------------------------
 
 -- A clause in rule (or parenthesized-group) position: an alternation of

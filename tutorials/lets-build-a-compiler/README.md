@@ -41,11 +41,10 @@ for upcoming milestones and their prerequisites.
   name (`[expr| ... |]`, `[stmt| ... |]`); `@shortcuts` declarations only
   control how `$`-variable prefixes resolve (`$e1` → `Expr`, `$body` →
   `StmtList`).
-- **One anti-quote shape per type**: rule order decides whether a type's
-  antiquotes are scalar or whole-list. `StmtList` is declared before `Stmt`
-  (so `$body` binds a `[Stmt]`), while `ExprList` comes after the `Expr`
-  cascade (so `$e1` stays a single expression and `print($e1, $e2)` is a
-  fixed-arity pattern).
+- **Elements and lists** use separate rules. `$s1` binds one `Stmt` and
+  `$body` binds a `[Stmt]`, regardless of rule order. The pattern
+  `print($e1, $e2)` matches exactly two arguments, while
+  `print($ExprList:args)` binds the entire argument list.
 - **Leaf destructors**: token payloads can't be bound by antiquotes, so
   literals go through one hand-written accessor (`litVal`) over the
   generated constructor; everything else is QQ.
