@@ -28,6 +28,11 @@ Verify the commit on the run page, then download `rtk-<V>.tar.gz` and
 `rtk-<V>-docs.tar.gz` from **Artifacts**.
 The workflow runs only on manual request and never publishes to Hackage.
 
+The release check uses the same Ubuntu 26.04, GHC 9.6.4 and Cabal 3.10.2.0
+as the required CI jobs. Both workflows install `binutils-gold` for
+`hsc2hs` links that use `-fuse-ld=gold`. When upgrading GHC, verify a clean
+build and both archives before removing that step.
+
 To run the same checks locally, use
 
 ```bash

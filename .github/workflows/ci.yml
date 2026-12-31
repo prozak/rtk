@@ -21,12 +21,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
-# Only the corpus job needs the commons-lang submodule. Keep the three
-# GHC 9.6.4 jobs on 24.04 because their hsc2hs commands need ld.gold.
 jobs:
   test:
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +49,10 @@ jobs:
         with:
           submodules: ${{ matrix.suite == 'corpus' && 'recursive' || 'false' }}
           persist-credentials: false
+
+      - name: Install Gold for GHC 9.6.4
+        if: env.GHC_VERSION == '9.6.4'
+        run: bash .github/scripts/install-gold.sh
 
       # Use the actual Ubuntu release, including when ubuntu-latest moves.
       - name: Identify build environment
