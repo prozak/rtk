@@ -24,7 +24,7 @@ import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
 
 import Diagnostics (Diagnostic (..), SourcePos (..), renderDiagnostic)
-import Frontend (grammarRules, ruleClause, ruleName, ruleTypeName)
+import Frontend (grammarRules, ruleClause, ruleName, rulePos, ruleTypeName)
 import GenPP (PPLayout(..), genPP)
 import GenX (isAlexEscape)
 import Grammar (isClauseSeqLifted)
@@ -953,7 +953,8 @@ testCtorLabelFrontEndEquality = TestCase $ do
 
 selfHostedFrontEndTests :: Test
 selfHostedFrontEndTests = TestList
-    [ TestLabel "parse errors carry a structured position" $ TestCase $
+    [ TestLabel "grammar line endings" testGrammarLineEndings
+    , TestLabel "parse errors carry a structured position" $ TestCase $
         -- ';' missing after the grammar declaration. The generated parser
         -- encodes the position as "LINE:COL:message" and parseWithGenerated
         -- splits it back out, so the diagnostic points at the identifier
@@ -994,6 +995,37 @@ selfHostedFrontEndTests = TestList
                 "defined more than once" `isInfixOf` diagMessage d
                 && "line 2, column 1" `isInfixOf` diagMessage d
     ]
+
+-- Keep the input in memory so the host cannot translate CRLF to LF.
+-- The first line ends outside a comment, the second inside one.
+testGrammarLineEndings :: Test
+testGrammarLineEndings = TestList
+    [ TestLabel label $ TestList
+        [ TestLabel "LF" $ check parseSrc (valid "\n" ++ "\n")
+        , TestLabel "final hash comment at EOF" $ check parseSrc (valid "\n")
+        , TestLabel "CRLF" $ check parseSrc (valid "\r\n" ++ "\r\n")
+        , TestLabel "CRLF and final hash comment at EOF" $ check parseSrc (valid "\r\n")
+        , TestLabel "malformed rule after LF" $ malformed parseSrc "\n"
+        , TestLabel "malformed rule after CRLF" $ malformed parseSrc "\r\n"
+        ]
+    | (label, parseSrc) <- [("generated", parseGrammarSourceGenerated),
+                            ("hand-written", parseGrammarSource)] ]
+  where
+    prefix eol = "grammar 'Lines';" ++ eol ++ "  S = T ; # first" ++ eol
+    valid eol = prefix eol ++ "  T = 'y' ; # end"
+    reference = parseOrDie (valid "\n" ++ "\n")
+    generate g = either (assertFailure . show) pure (normalizeParsedGrammar g >>= artifactsFor)
+    check parseSrc src = TestCase $ do
+        actual <- either (assertFailure . show) pure (parseSrc src)
+        assertEqual "tree" reference actual
+        assertEqual "node positions" (positionsOf reference) (positionsOf actual)
+        assertEqual "rule starts" [Just (SourcePos 2 3), Just (SourcePos 3 3)]
+            (map rulePos (grammarRules actual))
+        expected <- generate reference
+        generate actual >>= assertEqual "generated files" expected
+    malformed parseSrc eol = TestCase $
+        expectDiagnostic "missing clause" (parseSrc (prefix eol ++ "  T = ;")) $ \d ->
+            assertEqual "unexpected semicolon" (Just (SourcePos 3 7)) (diagPos d)
 
 --------------------------------------------------------------------------------
 -- The compiled-in generated quasi-quoter (GrammarQQ)

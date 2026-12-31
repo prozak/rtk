@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- The generated grammar lexer now accepts a final `#` comment without a
+  trailing newline (#188) and CRLF line endings (#208), matching the
+  handwritten lexer.
 - Both grammar lexers consume escapes in character classes as pairs. A
   literal backslash at the end of a class can now precede another class
   on the same line, as in `[\\][a]` (#204).

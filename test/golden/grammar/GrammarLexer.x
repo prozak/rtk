@@ -42,8 +42,8 @@ tokens :- "tok_Clause_dummy_10" { simple Tk__tok_Clause_dummy_10 }
           "(" { simple Tk__tok__lparen__7 }
           "!" { simple Tk__tok__exclamation__12 }
           ("/*"  ([^\*]| [\*]  [^\/]| [\n])*  "*/") ;
-          ("#"  .*  [\n]) ;
-          ([\ \t\n]+) ;
+          ("#"  .*) ;
+          ([\ \t\n\r]+) ;
           ("["  ([^\\\]]| $backslash  .)*  "]") { simple1 $  Tk__regexplit . (id) }
           ($dq  $dq  $dq  ($ndq| $dq  $ndq| $dq  $dq  $ndq| [\n])*  $dq  $dq  $dq) { simple1 $  Tk__bigstr . (id) }
           ("'"  ([^\\']| $backslash  .)*  "'") { simple1 $  Tk__str . (id) }
