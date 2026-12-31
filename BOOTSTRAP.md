@@ -56,6 +56,47 @@ the input.
 Run `make test-pp-flat` or `make test-pp-block` to check one layout. Each
 builds its own modules under `test-out/pp-flat` or `test-out/pp-block`.
 
+## Rewrite RTK's own grammar
+
+Run the [executable example](test-grammars/grammar-rewrite-test.hs) from
+the repository root with the [build tools](README.md#building-from-source).
+
+```sh
+make test-grammar-rewrite
+```
+
+The demo replays the fixes for [a final comment without a newline](https://github.com/prozak/rtk/issues/188)
+and [CRLF line endings](https://github.com/prozak/rtk/issues/208).
+It starts from the current `grammar.pg` and restores just the two old
+rules in a temporary copy. All output stays in `test-out/grammar-rewrite/`.
+
+1. **Reproduce the failures.** RTK generates a front end from `before.pg`.
+   It accepts a grammar with a newline after a final `#` comment, then
+   rejects the same grammar without that newline. It also rejects CRLF.
+2. **Apply the repair.** That front end parses its own `before.pg`.
+   Its generated `GrammarQQ` matches the old rules and builds replacements.
+   The program prints each change, checks that a second pass makes no
+   further edits, and uses `GrammarPP` to write `after.pg`.
+3. **Verify the result.** RTK generates another front end from `after.pg`.
+   Both previously rejected inputs must now produce the same tree as the
+   newline-terminated example. The repaired grammar must parse to the same
+   tree as the checked-in `grammar.pg`. The lexer, parser and
+   quasiquoter must match the bootstrap snapshots byte for byte, and the
+   printer must match the one generated from the original source.
+
+Here is the comment repair. The pattern binds `$clBody` to `'#' .*`.
+The replacement reuses that subtree, leaving the newline to the whitespace
+rule. A final comment can now end without a newline.
+
+```haskell
+repair [rule| Ignore: comment = $clBody [\n] ; |] =
+       [rule| Ignore: comment = $clBody ; |]
+```
+
+Compare `before.pg` and `after.pg` to see only the two rule changes.
+Both files are printed from raw syntax trees, so literal delimiters
+survive but ignored comments and original formatting are lost.
+
 ## The equivalence harness (the standing oracle)
 
 Both front ends are exercised on every test run; the harness is what makes the

@@ -64,6 +64,11 @@ The [walkthrough](docs/java-quasi-quotation-tests.md#rewriting-parsed-java-qq-pa
 explains how to visit every expression and which operands the pattern matches.
 [Background on the example](https://github.com/prozak/rtk/issues/199)
 
+To see RTK [rewrite its own grammar](BOOTSTRAP.md#rewrite-rtks-own-grammar),
+run `make test-grammar-rewrite`. The demo repairs two lexer rules in a
+temporary copy and shows the regenerated parser accepting inputs that
+failed before the rewrite.
+
 To try another language, [build a Lisp interpreter](tutorials/lisp-interpreter/README.md),
 [compile a C subset to x86-64](tutorials/c-compiler/README.md) or
 [browse the tutorials](tutorials/README.md).

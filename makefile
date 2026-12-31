@@ -21,6 +21,7 @@ help:
 	@echo "Use 'build' target to launch build"
 	@echo "Use 'clean' target to clean binaries"
 	@echo "Use 'test' target to run the cabal test suites (unit + golden)"
+	@echo "Use 'test-grammar-rewrite' to watch RTK repair its own grammar"
 	@echo "Use 'accept-golden' target to refresh golden snapshots after generator changes"
 	@echo "Use 'test-lex-java' target to check exact Java token streams against goldens"
 	@echo "Use 'accept-lex-java' target to refresh the Java token goldens after a lexer change"
@@ -291,6 +292,27 @@ test-pp-flat test-pp-block: test-pp-%: build | test-out
 	done; \
 	cmp "$$out/GrammarPP.hs" "$$out/regenerated/GrammarPP.hs"; \
 	echo "Printed grammar reproduces the bootstrap snapshot and printer ($*)"
+
+# Each stage imports identically named modules from its own grammar.
+# Keep the printed copies and generated sources available for inspection.
+.PHONY: test-grammar-rewrite
+test-grammar-rewrite: build | test-out
+	@set -e; root=test-out/grammar-rewrite; spec=test-grammars/grammar.pg; \
+	run_grammar_stage() { \
+		dir="$$root/$$1"; \
+		$(RTK_EXEC) --generate-pp --pp-layout=block "$$2" "$$dir"; \
+		cabal exec alex -- -g "$$dir/GrammarLexer.x" -o "$$dir/GrammarLexer.hs"; \
+		cabal exec happy -- "$$dir/GrammarParser.y" --ghc -o "$$dir/GrammarParser.hs"; \
+		cabal exec -- runghc -i -i"$$dir" test-grammars/grammar-rewrite-test.hs "$$@"; \
+	}; \
+	run_grammar_stage seed "$$spec" "$$root/before.pg"; \
+	run_grammar_stage repair "$$root/before.pg" "$$root/after.pg"; \
+	run_grammar_stage verify "$$root/after.pg" "$$spec"; \
+	for file in GrammarLexer.x GrammarParser.y GrammarQQ.hs; do \
+		cmp "test/golden/grammar/$$file" "$$root/verify/$$file"; \
+	done; \
+	cmp "$$root/seed/GrammarPP.hs" "$$root/verify/GrammarPP.hs"; \
+	echo "Repaired grammar reproduces all four generated files"
 
 # The user-facing rewrite recipe (task 8d): QQ patterns as match arms of an
 # ordinary function, applied everywhere with SYB - see "Rewriting parsed
