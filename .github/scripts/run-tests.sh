@@ -28,6 +28,7 @@ case "${1:-}" in
         run_test "Base Grammar Test" make test-grammar
         run_test "Java QQ Tests" make test-java-qq
         run_test "Java QQ Rewrite Recipe" make test-java-rewrite
+        run_test "BPF to Rust Rewrites" make test-bpf-rewrite
         run_test "Issue 14 QQ Tests" make test-i14-qq
         run_test "P QQ Pattern Matching Tests" make test-p
         run_test "Incremental generation" bash test-generation.sh

@@ -302,6 +302,16 @@ test-java-rewrite: build test-out/JavaLexer.hs test-out/JavaParser.hs test-out/J
 	cabal exec -- ghc --make -itest-out test-out/java-rewrite-test.hs -o test-out/java-rewrite-test
 	test-out/java-rewrite-test
 
+# Rewrite unsigned BPF expressions and round-trip the paired source and Rust.
+.PHONY: test-bpf-rewrite
+test-bpf-rewrite: build | test-out
+	$(RTK_EXEC) --generate-pp test-grammars/bpf-rewrite.pg test-out
+	cabal exec alex -- -g test-out/BpfRewriteLexer.x -o test-out/BpfRewriteLexer.hs
+	cabal exec happy -- test-out/BpfRewriteParser.y --ghc -o test-out/BpfRewriteParser.hs
+	$(CP) test-grammars/bpf-rewrite-test.hs test-out
+	cabal exec -- ghc --make -itest-out test-out/bpf-rewrite-test.hs -o test-out/bpf-rewrite-test
+	test-out/bpf-rewrite-test
+
 # Quasi-quotation against covered pure types (issue #14): i14.pg's 'Shape'
 # and 'Label' exist only through rule annotations; the synthesized cover
 # rules give them top-level quoters and $Type:var splices like any
