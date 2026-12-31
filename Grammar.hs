@@ -2,6 +2,8 @@ module Grammar where
 
 import Syntax
 
+import qualified Data.Map as Map
+import qualified Data.Set as Set
 import qualified GrammarParser as GP
 
 -- | The verbatim source text of a fixed-literal lexical rule - a keyword or
@@ -18,6 +20,27 @@ literalTokenText _                       = Nothing
 
 normalRules :: [SyntaxRuleGroup] -> [SyntaxRule]
 normalRules groups = concat $ map getSRules groups
+
+clauseId :: SyntaxSimpleClause -> ID
+clauseId (SSId n)     = n
+clauseId (SSLifted n) = n
+clauseId (SSIgnore n) = n
+
+-- Include symbols consumed without storing a value, such as list separators.
+clauseRefs :: SyntaxTopClause -> [ID]
+clauseRefs (STAltOfSeq alts) = [clauseId c | STSeq _ cs <- alts, c <- cs]
+clauseRefs (STMany _ c ms) = clauseId c : maybe [] (pure . clauseId) ms
+clauseRefs (STOpt c) = [clauseId c]
+
+-- Normalization extracts nested clauses into private rules. Follow only
+-- those references back to the source rule when reporting an error.
+sourceRuleName :: Set.Set ID -> [SyntaxRule] -> ID -> ID
+sourceRuleName proxies rules = owner parents
+  where
+    parents = Map.fromList [(n, r) | SyntaxRule r c <- rules, n <- clauseRefs c, Set.member n proxies]
+    owner links r = case Map.lookup r links of
+        Nothing -> r
+        Just parent -> owner (Map.delete r links) parent
 
 tokenName :: String -> String
 tokenName name = "Tk__" ++ name

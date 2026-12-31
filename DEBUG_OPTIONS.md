@@ -226,7 +226,7 @@ rtk test-grammars/java.rtk test-out --analyze-conflicts
 **Use case:** Proactively identify grammar issues before compilation.
 
 ### `--show-rule-graph`
-Show dependency graph between rules.
+Show dependencies between rules, including list elements and separators.
 
 **Example:**
 ```bash
@@ -373,7 +373,7 @@ rtk test-grammars/java.rtk test-out --debug-stage=clause-norm
 Run validation checks without generating output files.
 
 **Checks:**
-- Undefined rule references
+- Undefined rule references, including list separators, with the names of the rules that use them
 - Duplicate constructor names
 - Unused rules
 - Ambiguous patterns
