@@ -1,178 +1,75 @@
-# Why Pattern Matching and Anti-Quotation Don't Work for Java
+# Java quasi-quotation in RTK
 
-## Summary
-
-The Java quasi-quoter only supports **construction** mode. Both **pattern matching** and **anti-quotation (splicing)** fail with parse errors.
-
-## Observed Failures
-
-### Pattern Matching Failure
+RTK's Java quasiquoters support construction, pattern matching and
+anti-quotation (splicing). The same Java syntax can match a subtree on
+the left of a Haskell equation and build its replacement on the right.
 
 ```haskell
-case expr of
-    [expression| $expression1 + $expression2 |] -> ...
+{-# LANGUAGE QuasiQuotes #-}
+
+import qualified JavaQQ as J
+import qualified JavaParser as JP
+
+yoda :: JP.Expression -> JP.Expression
+yoda [J.expression| $Expression:x == null |] = [J.expression| null == $Expression:x |]
+yoda [J.expression| $Expression:x != null |] = [J.expression| null != $Expression:x |]
+yoda e = e
 ```
 
-**Error:**
-```
-Parse error [Tk__tok__plus__72,Tk__qq_Expression188 "expression2",Tk__tok_Expression_dummy_349]
-```
+In each pattern, `$Expression:x` binds the operand to `x`. In the result,
+it inserts that same AST into the new comparison. The [Java rewrite
+walkthrough](java-quasi-quotation-tests.md#rewriting-parsed-java-qq-patterns--syb)
+shows how to apply `everywhere (mkT yoda)` to a whole block.
 
-### Anti-Quotation Failure
+## Which operands match?
+
+The [Java grammar](../test-grammars/java.pg) has several precedence levels
+that share the `Expression` type. RTK places the splice at
+`PrimaryNoPostfix`, at the bottom of that chain. Identifiers, method calls
+and parenthesized expressions can match there. An unparenthesized sum
+forms higher in the chain, so it falls through to `yoda e = e`.
+
+| Input | Result |
+| --- | --- |
+| `name == null` | `null == name` |
+| `cursor != null` | `null != cursor` |
+| `getName() == null` | `null == getName()` |
+| `a + b == null` | `a + b == null` (unchanged) |
+
+Run `make test-java-rewrite` from the repository root to check these
+[cases](../test-grammars/java-rewrite-test.hs). The test also counts
+comparisons with `null` on the right in the sample block. It finds two
+before the rewrite and zero afterward.
+
+## Metavariable names and literal dollar signs
+
+Use `$Type:name` to specify the type explicitly. RTK expands shorthand
+using the longest matching shortcut prefix, so `$expression1` becomes
+`$Expression:expression1`. If no prefix matches, the error lists the
+available shortcuts. For repeated elements, see [scalar and list
+metavariables](java-quasi-quotation-tests.md#scalar-vs-list-metavariables).
+
+The generated [`replaceAllPatterns`](../GenQ.hs) function expands shorthand
+before the Java lexer runs, even inside string literals. Write `$$name` to
+keep the literal text `$name`. This example produces a Java string containing
+`price: $total`.
 
 ```haskell
-let expression1 = [expression| a |]
-let splicedExpr = [expression| $expression1 + $expression2 |]
+priceExpr = [J.expression| "price: $$total" |]
 ```
 
-**Error:**
-```
-Parse error [Tk__tok__plus__72,Tk__qq_Expression188 "expression2",Tk__tok_Expression_dummy_349]
-```
+Each `$$` pair before a shorthand metavariable contributes one literal
+`$`. For example, `$$$x` leaves a literal `$` followed by the expansion
+of `$x` when the grammar defines that shortcut. A lone dollar sign in
+`"cost: $"` needs no escape.
 
-## Root Cause Analysis
+Run `make test-java-qq` to check [literal dollar signs and splices in
+the same quote](../test-grammars/java-qq-test.hs).
 
-The errors indicate that after variable substitution, the generated token stream cannot be parsed by the Java grammar.
+## History
 
-### How Quasi-Quotation Works
-
-From `GenQ.hs`:
-
-1. **Pattern Matching**: `replaceAllPatterns` transforms `$variable` → `$Type:variable`
-   ```haskell
-   replaceAllPatterns1 str =
-     let varName = init $ tail match
-         ruleVariants = catMaybes $ map (\ prefix -> M.lookup prefix qqShortcuts)
-                                        $ reverse $ inits varName
-         rule = case ruleVariants of
-                  [] -> error ...  -- unknown metavariable: the error names it,
-                                   -- lists the known shortcuts and suggests the
-                                   -- $$ escape (see below)
-                  (rule : _) -> rule
-     in pre ++ ('$' : rule ++ ":") ++ varName ++ ...
-   ```
-
-2. **Token Generation**: Creates special tokens like `Tk__qq_Expression188`
-
-3. **Parsing**: Attempts to parse the modified token stream
-
-### The Problem
-
-The Java grammar's parser expects specific token sequences. When quasi-quotation inserts special QQ tokens (`Tk__qq_*`), these don't match the grammar's expected patterns.
-
-**Example**: For `$expression1 + $expression2`:
-- After substitution: `$Expression:expression1 + $Expression:expression2`
-- Tokens generated: `[..., Tk__tok__plus__72, Tk__qq_Expression188 "expression2", ...]`
-- Parser sees unexpected token sequence and fails
-
-## Literal `$` in Quoted Text: the `$$` Escape
-
-`replaceAllPatterns` is purely textual — it knows nothing about the quoted
-language's lexical structure. Every `$name` in the quote body is rewritten
-(or rejected with the unknown-metavariable error), **including occurrences
-inside the quoted language's own string literals**, and in languages where
-`$` is a legal identifier character (like Java) real identifiers can look
-like metavariables.
-
-To include the literal text `$name` in quoted code, escape it as `$$name`:
-
-```haskell
--- the Java string contains a literal "$total"; no rewrite happens
-let e = [expression| "price: $$total" |]
-```
-
-The rules:
-
-- `$$name` produces the literal text `$name` (no metavariable rewrite).
-- Each `$$` pair directly before a metavariable stands for one literal `$`,
-  so `$$$x` is a literal `$` followed by the metavariable `$x`.
-- A `$` that is *not* followed by an identifier character is never rewritten
-  and needs no escape (`"cost: $"` is fine as-is).
-- A `$name` whose name has no known shortcut prefix aborts quote expansion
-  with an error that names the metavariable, lists the known shortcuts, and
-  points at the `$$` escape.
-
-Why not skip rewriting inside string literals automatically? String syntax
-is per-language: the preprocessor would need to know how each quoted
-grammar tokenizes strings (quoting style, escape rules, nesting), and any
-built-in heuristic would silently do the wrong thing for some grammars. The
-explicit `$$` escape is unambiguous in every grammar.
-
-## Why It Works for P Language
-
-The P language quasi-quoter works because:
-1. Simpler grammar
-2. Parser designed to handle QQ tokens
-3. Grammar rules specifically accommodate the token patterns generated by QQ
-
-Example from `p-main.hs`:
-```haskell
-subst id [e|(fold $e1 $e2 (lambda ( $id1 $id2 ) $e3))|] i = ...
-```
-
-This works because the P grammar's parser can handle the QQ token patterns.
-
-## Why Java Grammar Fails
-
-The Java grammar is more complex:
-1. Complex expression precedence rules
-2. Many token types and combinations
-3. Parser not designed to handle QQ token patterns
-4. The grammar rules don't accommodate `Tk__qq_*` tokens in expression contexts
-
-## Technical Details
-
-### Anti-Rules in Java Grammar
-
-Looking at `java.pg`, there may be anti-quotation rules defined, but the parser doesn't correctly handle them:
-
-```
-AntiQuotation Rules = (if defined)
-- Would need to handle $variable syntax
-- Would need to generate appropriate AST nodes
-- Parser would need to recognize QQ tokens
-```
-
-The error suggests these aren't properly integrated into the Java grammar's parser.
-
-## What Would Be Needed to Fix This
-
-1. **Modify Java Grammar Parser**: Update parser rules to recognize and handle `Tk__qq_*` tokens
-2. **Add Anti-Quotation Support**: Integrate anti-quotation handling into expression/statement parsing
-3. **Pattern Matching Support**: Ensure parser can generate pattern matches from QQ syntax
-4. **Extensive Testing**: Verify all Java constructs work with QQ
-
-This would be a significant undertaking requiring deep changes to the grammar and parser generation.
-
-## Current Status
-
-✅ **Construction works**: The parser can build AST from Java syntax literals
-```haskell
-[expression| x + y |]  -- Works fine
-```
-
-❌ **Pattern matching doesn't work**: Parser can't handle QQ tokens in patterns
-```haskell
-case e of [expression| $x + $y |] -> ...  -- Parse error
-```
-
-❌ **Anti-quotation doesn't work**: Parser can't handle QQ tokens in expressions
-```haskell
-let e = [expression| x |] in [expression| $e + y |]  -- Parse error
-```
-
-## Conclusion
-
-The Java quasi-quoter is limited to **construction-only** mode. This is still useful for:
-- Building AST nodes from Java syntax
-- Testing the parser with various Java constructs
-- Creating AST templates for code generation
-
-For full quasi-quotation support (pattern matching + anti-quotation), the Java grammar parser would need substantial modifications.
-
-## References
-
-- `GenQ.hs`: Quasi-quoter generator
-- `test-grammars/p-main.hs`: Working example in P language
-- `test-grammars/java.pg`: Java grammar definition
-- Error logs from CI showing parse failures
+Early versions of the Java grammar rejected splices in expressions such
+as `$expression1 + $expression2`. The [hierarchical grammar fix](https://github.com/prozak/rtk/commit/fe0ccd81fb8bb56e71a6a13a000ca15e17112566)
+enabled pattern matching and splicing across precedence levels. The
+current implementation in [`computeQQAttachPoints`](../Normalize.hs)
+chooses where to place splices to avoid duplicate parser reductions.
