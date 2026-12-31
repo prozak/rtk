@@ -1,17 +1,9 @@
--- Round-trip test for the generated pretty-printers (task 9).
---
--- For each opt-in grammar this parses a corpus of source fragments to an AST,
--- prints the AST with the generated pp<Type>, reparses the printed text, and
--- asserts the reparsed AST equals the original. This is the safety oracle for
--- the structural printer: 7b's RtkPos is position-transparent, so the
--- reparsed AST (different source positions) still compares == to the original
--- with no stripping. Under-parenthesization or a dropped token therefore
--- shows up here as a failing round-trip, not a silently wrong program.
---
--- Exits non-zero on any mismatch or parse failure.
+-- Compile this harness against each layout's generated modules separately.
+-- Check both tree equality and stability of the second print.
 
-import Control.Monad (forM)
-import System.Exit (exitFailure)
+import Control.Monad (forM_, unless)
+import System.Environment (getArgs)
+import System.Exit (die)
 
 import qualified PLexer       as PL
 import qualified PParser      as PP
@@ -22,9 +14,9 @@ import qualified SandboxPP    as SPp
 import qualified GrammarLexer  as GL
 import qualified GrammarParser as GR
 import qualified GrammarPP     as GPp
--- Block-mode (task 9b) printers: a small bracket grammar and the c-compiler
--- tutorial grammar. Layout is whitespace, so block output must reparse to the
--- same AST exactly as flat does - this proves layout never breaks correctness.
+import qualified GroupingLexer as GLex
+import qualified GroupingParser as GPar
+import qualified GroupingPP as GPrint
 import qualified BlockLexer  as BL
 import qualified BlockParser as BP
 import qualified BlockPP     as BPp
@@ -32,39 +24,29 @@ import qualified CLexer      as CL
 import qualified CParser     as CP
 import qualified CPP         as CPp
 
--- | Parse, print, reparse, compare. Returns True on a clean round-trip.
-roundTrip :: (Eq a, Show a)
-          => String                       -- ^ grammar label
-          -> (String -> Either String a)  -- ^ parser
-          -> (a -> String)                -- ^ generated printer
-          -> String                       -- ^ source fragment
-          -> IO Bool
-roundTrip label parse pp src =
-    case parse src of
-        Left err -> do
-            putStrLn $ "[" ++ label ++ "] FAIL: input did not parse: " ++ show src
-            putStrLn $ "  error: " ++ err
-            return False
-        Right ast ->
-            let printed = pp ast in
-            case parse printed of
-                Left err -> do
-                    putStrLn $ "[" ++ label ++ "] FAIL: printed text did not reparse"
-                    putStrLn $ "  input:   " ++ show src
-                    putStrLn $ "  printed: " ++ show printed
-                    putStrLn $ "  error:   " ++ err
-                    return False
-                Right ast'
-                    | ast == ast' -> do
-                        putStrLn $ "[" ++ label ++ "] ok: " ++ show src
-                        return True
-                    | otherwise -> do
-                        putStrLn $ "[" ++ label ++ "] FAIL: round-trip changed the AST"
-                        putStrLn $ "  input:    " ++ show src
-                        putStrLn $ "  printed:  " ++ show printed
-                        putStrLn $ "  original: " ++ show ast
-                        putStrLn $ "  reparsed: " ++ show ast'
-                        return False
+-- Use the actual parser in both directions. RtkPos equality ignores positions.
+-- A second print must also be stable, including whitespace.
+roundTrip :: Eq a => String -> (String -> Either String a) -> (a -> String)
+          -> String -> IO String
+roundTrip label parse pp src = do
+    let check phase input = case parse input of
+            Left err -> die (label ++ " " ++ phase ++ ": " ++ err ++ "\n" ++ take 400 input)
+            Right tree -> pure tree
+    ast <- check "input" src
+    let printed = pp ast
+    ast' <- check "reparse" printed
+    unless (ast == ast') $ die (label ++ " changed the AST on reparse\n" ++ take 400 printed)
+    unless (printed == pp ast') $ die (label ++ " changed on the second print")
+    pure printed
+
+-- Compare spacing-independent output only for these examples, where no
+-- payload contains whitespace. This also catches unnecessary parentheses.
+expectPrint :: Eq a => (String -> Either String a) -> (a -> String)
+            -> String -> String -> IO ()
+expectPrint parse pp src expected = do
+    printed <- roundTrip src parse pp src
+    unless (words printed == words expected) $
+        die $ "Expected " ++ show expected ++ ", printed " ++ show printed
 
 parseP :: String -> Either String PP.P
 parseP src = PL.scanTokens src >>= PP.parseP
@@ -105,15 +87,6 @@ sandboxInputs =
     , "/**\n * doc with * stars and / slashes\n */"
     ]
 
--- Capstone (task 9): RTK prints its OWN grammar language. The printer RTK
--- generates for grammar.pg round-trips representative grammar ASTs - string
--- literals, regexes, typed/func/lifted rules, repetition/option/delimiter
--- forms and an imports block. (grammar.pg's own source does not fully
--- round-trip in v1: its str/regexplit/bigstr rules use repetition over an
--- un-parenthesized alternation, e.g. ([^\\'] | backslash .)*, which a
--- structural printer with no paren-insertion engine re-associates on reparse.
--- That under-parenthesization is exactly what this round-trip oracle is built
--- to catch; auto-parenthesization is a deliberately separate later task.)
 grammarInputs :: [String]
 grammarInputs =
     [ "grammar 'P';\nP = '(' 'lambda' '(' Id ')' E ')' ;\nId = id ;\nid = [a-z]+ ;\n"
@@ -122,8 +95,7 @@ grammarInputs =
     , "grammar 'G';\nimports \"\"\"\nimport Data.List\n\"\"\"\nA = a ;\na = [a]+ ;\n"
     ]
 
--- Block-mode inputs: bracket-structured programs with nested blocks. The
--- printer indents and line-breaks them, and they must reparse identically.
+-- Bracket-structured programs with nested blocks.
 blockInputs :: [String]
 blockInputs =
     [ "fn main ( ) { }"
@@ -137,19 +109,85 @@ cInputs =
     , "int main ( ) { return 2 ; return 3 ; return 42 ; }"
     ]
 
+-- A wrong module search path could silently test the same layout twice.
+checkLayout :: String -> IO ()
+checkLayout mode = do
+    let src = "fn main ( x ) { return x ; }"
+    expected <- case mode of
+        "flat" -> pure src
+        "block" -> pure "fn main ( x ) {\n  return x ;\n}"
+        _ -> die ("Unknown layout " ++ mode)
+    printed <- roundTrip src parseBlock BPp.ppProgram src
+    unless (printed == expected) $ die ("Wrong " ++ mode ++ " layout: " ++ show printed)
+
+-- The right operand of a left-associative operator can require grouping
+-- even when both children have the same constructor.
+groupingTests :: IO ()
+groupingTests = do
+    let grammarRule s = "grammar 'G' ; A = " ++ s ++ " ;"
+        clause src expected = expectPrint parseGrammar GPp.ppGrammar
+            (grammarRule src) (grammarRule expected)
+        function s = "int main ( ) { return " ++ s ++ " ; }"
+        expr src expected = expectPrint parseC CPp.ppProgram (function src) (function expected)
+    clause "(A B) C" "A B C"
+    clause "A (B C)" "A ( B C )"
+    clause "A | (B | C)" "A | ( B | C )"
+    clause "((A | B))*" "( A | B ) *"
+    clause "(A B)+ ~ (C | D)" "( A B ) + ~ ( C | D )"
+    clause "(A | B)?" "( A | B ) ?"
+    clause "!(A B)" "! ( A B )"
+    clause "A (K: B)" "A ( K : B )"
+    expr "(a-b)-c" "a - b - c"
+    expr "a-(b-c)" "a - ( b - c )"
+    expr "(a+b)*c" "( a + b ) * c"
+    expr "a+(b*c)" "a + b * c"
+    expr "-(a+b)" "- ( a + b )"
+    expr "a=(b=c)" "a = b = c"
+    expr "x ? (a=b) : (c=d)" "x ? a = b : ( c = d )"
+    expr "(a?b:c)?d:e" "( a ? b : c ) ? d : e"
+    let grouping src = GLex.scanTokens src >>= GPar.parseGrouping
+    expectPrint grouping GPrint.ppRoot "(((a+b),c;(a+b);(a+b)))"
+        "( ( ( a + b ) , c ; ( a + b ) ; ( a + b ) ) )"
+    expectPrint grouping GPrint.ppRoot "((a;;(b)))" "( ( a ; ; ( b ) ) )"
+
+-- One example of each source-level Clause constructor in each Clause field.
+-- Start with an explicit group so every combination is valid grammar syntax,
+-- independently of whether it is meaningful to the normalizer.
+clausePositions :: IO ()
+clausePositions = do
+    let children = ["a", "'a'", ".", "[a-z]", "a *", "a * ~ b", "a +", "a + ~ b",
+                    "a ?", ",a", "!a", "a b", "K: a", "a | b"]
+        positions = [("", " | b"), ("a | ", ""), ("K: ", ""), ("", " b"), ("a ", ""),
+                     (",", ""), ("!", ""), ("", "*"), ("", "* ~ b"), ("a * ~ ", ""),
+                     ("", "+"), ("", "+ ~ b"), ("a + ~ ", ""), ("", "?")]
+    forM_ positions $ \(before, after) -> forM_ children $ \child -> do
+        let src = "grammar 'G'; A = " ++ before ++ "(" ++ child ++ ")" ++ after ++ " ;"
+        roundTrip src parseGrammar GPp.ppGrammar src
+    putStrLn $ "Clause grouping cases: " ++ show (length children * length positions)
+
+-- Use raw token spellings here. Frontend.cleanGrammarTokens strips the
+-- delimiters of strings, character classes and imports before normalization.
+-- Make will run RTK on the printed self-description and compare its output.
+grammarCorpus :: String -> FilePath -> [FilePath] -> IO ()
+grammarCorpus mode printedPath paths = do
+    let spec = "test-grammars/grammar.pg"
+        check path = readFile path >>= roundTrip (mode ++ " " ++ path) parseGrammar GPp.ppGrammar
+    check spec >>= writeFile printedPath
+    forM_ (filter (/= spec) paths) check
+    putStrLn $ "Grammar files round-tripped: " ++ show (length paths)
+
 main :: IO ()
 main = do
-    pResults <- forM pInputs       $ roundTrip "P"            parseP       PPp.ppP
-    sResults <- forM sandboxInputs $ roundTrip "Sandbox"      parseSandbox SPp.ppSandbox
-    gResults <- forM grammarInputs $ roundTrip "Grammar"      parseGrammar GPp.ppGrammar
-    bResults <- forM blockInputs   $ roundTrip "Block(block)" parseBlock   BPp.ppProgram
-    cResults <- forM cInputs       $ roundTrip "C(block)"     parseC       CPp.ppProgram
-    let results = pResults ++ sResults ++ gResults ++ bResults ++ cResults
-    putStrLn ""
-    if and results
-        then putStrLn $ "PP round-trip tests: PASS (" ++ show (length results) ++ " fragments)"
-        else do
-            putStrLn $ "PP round-trip tests: FAIL ("
-                       ++ show (length (filter not results)) ++ " of "
-                       ++ show (length results) ++ " fragments)"
-            exitFailure
+    let cases inputs parse pp = forM_ inputs $ \src -> roundTrip src parse pp src
+    cases pInputs parseP PPp.ppP
+    cases sandboxInputs parseSandbox SPp.ppSandbox
+    cases grammarInputs parseGrammar GPp.ppGrammar
+    cases blockInputs parseBlock BPp.ppProgram
+    cases cInputs parseC CPp.ppProgram
+    groupingTests
+    clausePositions
+    args <- getArgs
+    case args of
+        mode : out : paths@(_ : _) -> checkLayout mode >> grammarCorpus mode out paths
+        _ -> die "expected a layout, a path for the printed grammar and input .pg files"
+    putStrLn "PP round-trip tests: PASS"

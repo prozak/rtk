@@ -3,33 +3,14 @@
 -- a module of @pp\<Type\>@ functions that turn the AST RTK generates for a
 -- grammar back into source text.
 --
--- Two layouts are baked at generation time ('PPLayout'):
+-- Flat and block layout share the same grouping analysis. When the parser
+-- erases parentheses through a lifted production, each child must still
+-- parse in its original rule. We recover those constraints from NormalGrammar
+-- before combining the constructors for each AST type.
 --
---   * 'PPFlat' (task 9a, the default): correctness-first, NOT pretty. Exactly
---     one space between tokens, no indentation, no alignment, and no
---     parentheses of the generator's own.
---
---   * 'PPBlock' (task 9b): adds indentation and line breaks so output for
---     bracket-structured languages reads like hand-written source. Layout is
---     derived structurally - indentation comes purely from /block lists/
---     (statement\/declaration lists: an 'STMany' with no separator or a @;@
---     separator), which wrap their elements in an indented, line-broken
---     block. The flanking delimiters (@{@ @}@ for C\/Java, @begin@ @end@ for
---     PL\/0) need no special handling: they render inline around the list and
---     the list supplies the indent, so there is no bracket charset baked into
---     rtk and a grammar with no block lists simply degrades to flat output.
---
--- BOTH layouts keep the same guarantee and the same dependency discipline:
--- the only promise is the semantic round-trip @parse (print ast) == ast@ (the
--- AST is lossy - comments and the original whitespace are gone, so
--- byte-faithful reproduction is impossible and never implied), and the
--- generated module depends only on @base@ (it imports its grammar's
--- @\<Name\>Parser@ AST types, "Data.List", and an in-module ~20-line layout
--- engine for block mode). Layout is whitespace, and every grammar in the
--- corpus ignores whitespace, so block layout cannot change the parse - the
--- 9a round-trip test proves it stays green. The 'layoutSensitive' guard makes
--- that assumption explicit and falls back to flat should a layout-sensitive
--- grammar ever exist (TODO(#95)/task 12).
+-- The target is equality after reparsing, assuming unambiguous syntax,
+-- recoverable tokens and whitespace-insensitive lexing. Comments and original
+-- spacing are lost. The generated module only needs base and its parser.
 --
 -- The structure mirrors "GenAST": the same group-to-constructor view
 -- ('normalRulesNamed'), the same rule-to-type map ('rulesMap') and the same
@@ -40,6 +21,7 @@
 module GenPP (genPP, PPLayout(..))
     where
 
+import Data.List (intercalate)
 import Text.PrettyPrint
 import qualified Data.Map as Map
 import qualified Data.Set as Set
@@ -91,61 +73,198 @@ insertNote note src = case lines src of
     []              -> src
 
 --------------------------------------------------------------------------------
--- Flat layout (task 9a): byte-for-byte the original generator.
+-- Grouping shared by both layouts
+--------------------------------------------------------------------------------
+
+-- Printing a field requires its grammar rule, even when many rules share
+-- one AST type. Each positive entry gives the number of pairs to put around
+-- one constructor in that context. No lookup tables are emitted at runtime.
+type Groupings = Map.Map ID (Map.Map ConstructorName Int)
+
+data Plan = Plan
+    { layout :: PPLayout
+    , ruleTypes :: RulesMap
+    , groupings :: Groupings
+    }
+
+makePlan :: PPLayout -> NormalGrammar -> LexMap -> Plan
+makePlan ppLayout grammar tokens = Plan ppLayout (rulesMap grammar) $
+    Map.unions (map forGroup groups)
+  where
+    groups = getSyntaxRuleGroups grammar
+    starts = getRuleToStartInfo (getGrammarInfo grammar)
+    -- Only generate a helper for an actual entry point or child position.
+    referenced = Set.fromList $
+        map getSDataTypeName groups ++
+        [ n | g <- groups, r <- getSRules g, n <- children (getSClause r) ]
+    children (STAltOfSeq alts) = [n | STSeq _ cs <- alts, SSId n <- cs]
+    children (STMany _ c _) = [clauseId c]
+    children (STOpt c) = [clauseId c]
+
+    keyword n = case Map.lookup n tokens of
+        Just LexicalRule{getLRuleDataType = "Keyword", getLClause = c} -> literalTokenText c
+        _ -> Nothing
+    liftEdge [SSLifted s] = Just (s, 0)
+    liftEdge [SSIgnore l, SSLifted s, SSIgnore r]
+        | keyword l == Just "(" && keyword r == Just ")" = Just (s, 1)
+    liftEdge _ = Nothing
+    isWrapper [SSIgnore l, SSId t, SSIgnore r] = l == r && Map.lookup t starts == Just l
+    isWrapper _ = False
+
+    -- Inspect individual rules before normalRulesNamed merges their arms.
+    -- Do not overwrite the original rule when it shares a name with a QQ
+    -- start wrapper. List proxies propagate their element rule's constraints.
+    forGroup g
+        | not (any (\(_, _, w) -> w == 1) edges) = Map.empty
+        | otherwise = Map.fromListWith Map.union
+            [(r, Map.singleton k d) | ((r, k), d) <- Map.toList distances,
+                                      d > 0, Set.member r referenced]
+      where
+        names = Set.fromList (map getSRuleName (getSRules g))
+        alts = [(getSRuleName r, a) | r <- getSRules g,
+                STAltOfSeq as <- [getSClause r], a <- as]
+        edges = [(r, s, w) | (r, STSeq _ cs) <- alts,
+                 Just (s, w) <- [liftEdge cs], Set.member s names]
+        direct = [(r, k) | (r, a@(STSeq k cs)) <- alts, needGenereateAlt a,
+                  not (isAntiConstructor k || isWrapper cs)]
+        distances = groupingCosts direct edges
+
+-- A constructor starts at cost zero in the rule that builds it. Propagate
+-- backwards through bare lifts (cost 0) and transparent parentheses (cost 1).
+-- The first visit is cheapest, even with competing paths or cycles.
+groupingCosts :: [(ID, ConstructorName)] -> [(ID, ID, Int)]
+              -> Map.Map (ID, ConstructorName) Int
+groupingCosts direct edges = visit Map.empty (Set.fromList [(0, r, k) | (r,k) <- direct])
+  where
+    incoming = Map.fromListWith (++) [(s, [(r,w)]) | (r,s,w) <- edges]
+    visit seen queue = case Set.minView queue of
+        Nothing -> seen
+        Just ((d,r,k), rest)
+            | Map.member (r,k) seen -> visit seen rest
+            | otherwise ->
+                let next = [(d+w, p, k) | (p,w) <- Map.findWithDefault [] r incoming]
+                in visit (Map.insert (r,k) d seen) (Set.union rest (Set.fromList next))
+
+-- A public entry rule can itself require parentheses. In that case give
+-- its unwrapped body a separate name so helpers never call themselves.
+entryName :: Plan -> ID -> String
+entryName plan ty = case layout plan of
+    PPFlat  -> "pp" ++ ty
+    PPBlock -> "lay" ++ ty
+
+bodyName :: Plan -> ID -> String
+bodyName plan ty
+    | Map.member ty (groupings plan)
+    , Map.lookup ty (ruleTypes plan) == Just ty = "rtkBody_" ++ ty
+    | otherwise = entryName plan ty
+
+helperName :: ID -> String
+helperName r = "rtkAt_" ++ r
+
+printerFor :: Plan -> ID -> Either Diagnostic String
+printerFor plan r = do
+    ty <- findRuleDataTypeName (ruleTypes plan) r r
+    return $ if Map.member r (groupings plan) then helperName r else bodyName plan ty
+
+-- Keep a single constructor body per type. Each helper dispatches only on
+-- the outer constructor and hands the same value to that body exactly once.
+genData :: Plan -> LexMap -> ID -> [STSeq] -> Either Diagnostic Doc
+genData plan lmap ty alts = do
+    arms <- mapM genArm constructors
+    return $ vcat (entry ++ alias ++ arms ++ helpers)
+  where
+    public = entryName plan ty
+    body = bodyName plan ty
+    constructors = filter needGenereateAlt alts
+    genArm (STSeq ctor clauses) = do
+        expr <- case layout plan of
+            PPFlat -> unwordsExpr <$> genExprs plan lmap clauses
+            PPBlock -> concatExpr <$> mapM (blockPiece plan lmap) (numberFields clauses)
+        let lhs = text body <+> parens (armPattern ctor clauses)
+        return $ lhs <+> text "=" <+> expr
+    (entry, result) = case layout plan of
+        PPFlat  -> ([ppSig ty], "String")
+        PPBlock -> (blockEntry ty, "[PpItem]")
+    signature f = text (f ++ " :: " ++ ty ++ " -> " ++ result)
+    alias | body == public = []
+          | otherwise = [text (public ++ " = " ++ helperName ty), signature body]
+    helpers = [helper (helperName r) costs | (r, costs) <- Map.toAscList (groupings plan),
+               Map.lookup r (ruleTypes plan) == Just ty]
+    helper f costs = vcat $
+        [text "", signature f] ++
+        [text (f ++ " x@" ++ k ++ "{} = " ++ wrap d) | (k,d) <- Map.toAscList costs] ++
+        [text (f ++ " x = " ++ body ++ " x") |
+            any (\(STSeq k _) -> Map.notMember k costs) constructors]
+    wrap d = case layout plan of
+        PPFlat  -> "unwords [" ++ replicateTokens d "(" ++ ", " ++ body ++ " x, "
+                   ++ replicateTokens d ")" ++ "]"
+        PPBlock -> "[" ++ replicateTokens d "(" ++ "] ++ " ++ body ++ " x ++ ["
+                   ++ replicateTokens d ")" ++ "]"
+    replicateTokens d s = intercalate ", " (replicate d (prefix ++ show s))
+    prefix = case layout plan of
+        PPFlat  -> ""
+        PPBlock -> "PpTok "
+
+-- Keep existing module headers for grammars whose printers are unchanged.
+ppHeader :: Plan -> NormalGrammar -> Doc
+ppHeader plan grammar = vcat $ map text $
+    [provenanceBanner name] ++ description ++
+    ["module " ++ name ++ "PP where", "import " ++ name ++ "Parser"] ++
+    ["import Data.List (intercalate)" | grammarHasList grammar]
+  where
+    name = getNGrammarName grammar
+    description
+        | not (Map.null (groupings plan)) =
+            [ case layout plan of
+                PPFlat  -> "-- Flat layout separates tokens with spaces."
+                PPBlock -> "-- Block layout indents statement and declaration lists."
+            , "-- Each child gets the parentheses required by its grammar rule."
+            , "-- Ignored comments and original whitespace are lost."
+            ]
+        | otherwise = case layout plan of
+            PPFlat ->
+                [ "-- v1 pretty-printer (task 9): correctness-first, not pretty. Emits exactly"
+                , "-- one space between tokens, with no indentation or alignment. The only"
+                , "-- guarantee is the semantic round-trip parse (print ast) == ast; comments"
+                , "-- and the original whitespace are not recovered (the AST is lossy)."
+                ]
+            PPBlock ->
+                [ "-- Block-layout pretty-printer (task 9b): indentation and line breaks for"
+                , "-- bracket-structured languages. Layout comes structurally from block lists"
+                , "-- (statement/declaration lists), so it adds no parentheses and no charset is"
+                , "-- baked in. The only guarantee is the semantic round-trip parse (print ast)"
+                , "-- == ast; comments and the original whitespace are not recovered (lossy)."
+                ]
+
+--------------------------------------------------------------------------------
+-- Flat layout
 --------------------------------------------------------------------------------
 
 genPPFlat :: NormalGrammar -> Either Diagnostic String
 genPPFlat grammar = do
-    bodies <- mapM (genPPRule rmap lmap) (normalRulesNamed (getSyntaxRuleGroups grammar))
-    return $ render $ vcat (header : map (\d -> text "" $$ d) bodies)
+    bodies <- mapM (genPPRule plan lmap) (normalRulesNamed (getSyntaxRuleGroups grammar))
+    return $ render $ vcat (ppHeader plan grammar : map (\d -> text "" $$ d) bodies)
   where
-    name = getNGrammarName grammar
-    rmap = rulesMap grammar
+    plan = makePlan PPFlat grammar lmap
     lmap = mkLexMap grammar
-    -- intercalate is the only base import the printer ever needs, and only
-    -- list-typed rules use it; omit it otherwise so the module stays
-    -- import-clean (no unused import even under -Werror).
-    usesIntercalate = grammarHasList grammar
-    header = vcat $
-        [ text (provenanceBanner name)
-        , text "-- v1 pretty-printer (task 9): correctness-first, not pretty. Emits exactly"
-        , text "-- one space between tokens, with no indentation or alignment. The only"
-        , text "-- guarantee is the semantic round-trip parse (print ast) == ast; comments"
-        , text "-- and the original whitespace are not recovered (the AST is lossy)."
-        , text ("module " ++ name ++ "PP where")
-        , text ("import " ++ name ++ "Parser")
-        ] ++ [ text "import Data.List (intercalate)" | usesIntercalate ]
 
-genPPRule :: RulesMap -> LexMap -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
-genPPRule rmap lmap (typeName, clause) = case clause of
-    STMany _ cl msep   -> genPPList rmap lmap typeName cl msep
-    STOpt cl           -> genPPOpt rmap lmap typeName cl
-    STAltOfSeq seqs    -> genPPData rmap lmap typeName seqs
+genPPRule :: Plan -> LexMap -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
+genPPRule plan lmap (typeName, clause) = case clause of
+    STMany _ cl msep   -> genPPList plan lmap typeName cl msep
+    STOpt cl           -> genPPOpt plan lmap typeName cl
+    STAltOfSeq seqs    -> genData plan lmap typeName seqs
 
 ppSig :: String -> Doc
 ppSig typeName =
     text ("pp" ++ typeName) <+> text "::" <+> text typeName <+> text "->" <+> text "String"
 
--- A data type: one equation per constructor (exactly the alternatives that
--- produce one, by the same test GenAST uses). Anti_* constructors carry no
--- leading RtkPos field, so their pattern skips the wildcard.
-genPPData :: RulesMap -> LexMap -> ID -> [STSeq] -> Either Diagnostic Doc
-genPPData rmap lmap typeName seqs = do
-    arms <- mapM genArm (filter needGenereateAlt seqs)
-    return $ vcat (ppSig typeName : arms)
-  where
-    genArm (STSeq ctor clauses) = do
-        exprs <- genExprs rmap lmap clauses
-        let lhs = text ("pp" ++ typeName) <+> parens (armPattern ctor clauses)
-        return $ lhs <+> text "=" <+> unwordsExpr exprs
-
 -- A list alias (type T = [Elem]): join the element printer with the
 -- separator's reconstructed literal (space-padded so it stays its own token),
 -- or a plain space when the list has no separator.
-genPPList :: RulesMap -> LexMap -> ID -> SyntaxSimpleClause
+genPPList :: Plan -> LexMap -> ID -> SyntaxSimpleClause
           -> Maybe SyntaxSimpleClause -> Either Diagnostic Doc
-genPPList rmap lmap typeName elemCl msep = do
-    elemPP <- elemPrinter rmap lmap elemCl
+genPPList plan lmap typeName elemCl msep = do
+    elemPP <- elemPrinter plan lmap elemCl
     let sepText = case msep of
                     Just sc -> " " ++ ignoreLiteral lmap (clauseId sc) ++ " "
                     Nothing -> " "
@@ -156,9 +275,9 @@ genPPList rmap lmap typeName elemCl msep = do
 
 -- An optional alias (type T = Maybe Elem): print the element when present,
 -- nothing when absent.
-genPPOpt :: RulesMap -> LexMap -> ID -> SyntaxSimpleClause -> Either Diagnostic Doc
-genPPOpt rmap lmap typeName elemCl = do
-    elemPP <- elemPrinter rmap lmap elemCl
+genPPOpt :: Plan -> LexMap -> ID -> SyntaxSimpleClause -> Either Diagnostic Doc
+genPPOpt plan lmap typeName elemCl = do
+    elemPP <- elemPrinter plan lmap elemCl
     let body = text ("pp" ++ typeName) <+> text "=" <+> text "maybe"
                <+> text (show "") <+> elemPP
     return $ vcat [ppSig typeName, body]
@@ -167,14 +286,14 @@ genPPOpt rmap lmap typeName elemCl = do
 -- Haskell String expression; the arm 'unwords' them. SSId clauses consume a
 -- field variable (x1, x2, ...) in order; SSIgnore clauses emit a fixed
 -- literal and consume none.
-genExprs :: RulesMap -> LexMap -> [SyntaxSimpleClause] -> Either Diagnostic [Doc]
-genExprs rmap lmap = go 1
+genExprs :: Plan -> LexMap -> [SyntaxSimpleClause] -> Either Diagnostic [Doc]
+genExprs plan lmap = go 1
   where
     go :: Int -> [SyntaxSimpleClause] -> Either Diagnostic [Doc]
     go _ []       = Right []
     go i (c : cs) = case c of
         SSIgnore x -> (text (show (ignoreLiteral lmap x)) :) <$> go i cs
-        SSId x     -> do e    <- idExpr rmap lmap x ("x" ++ show i)
+        SSId x     -> do e    <- idExpr plan lmap x ("x" ++ show i)
                          rest <- go (i + 1) cs
                          return (e : rest)
         -- A lifted clause never reaches a constructor-producing alternative:
@@ -185,19 +304,19 @@ genExprs rmap lmap = go 1
                                         ++ "' survived into a printable constructor"))
 
 -- The expression for one SSId field: a payload token contributes its stored
--- value; a nonterminal recurses through the printer of its rule's type.
-idExpr :: RulesMap -> LexMap -> ID -> String -> Either Diagnostic Doc
-idExpr rmap lmap x var = case Map.lookup x lmap of
+-- value; a nonterminal uses the printer for this rule position.
+idExpr :: Plan -> LexMap -> ID -> String -> Either Diagnostic Doc
+idExpr plan lmap x var = case Map.lookup x lmap of
     Just lr -> Right (leafExpr lr var)
     Nothing -> do
-        ty <- findRuleDataTypeName rmap x x
-        return $ parens (text ("pp" ++ ty) <+> text var)
+        fun <- printerFor plan x
+        return $ parens (text fun <+> text var)
 
 -- The printer to map/maybe over a list or optional element: the element is a
 -- nonterminal (a list/option over a value-less token is rejected upstream),
--- so this is just its type's printer.
-elemPrinter :: RulesMap -> LexMap -> SyntaxSimpleClause -> Either Diagnostic Doc
-elemPrinter rmap lmap cl = case cl of
+-- so use the element rule including any grouping it requires.
+elemPrinter :: Plan -> LexMap -> SyntaxSimpleClause -> Either Diagnostic Doc
+elemPrinter plan lmap cl = case cl of
     SSId x     -> resolve x
     SSLifted x -> resolve x
     SSIgnore x -> Left (ppInternal ("list/optional element is the ignored token '"
@@ -205,8 +324,7 @@ elemPrinter rmap lmap cl = case cl of
   where
     resolve x = case Map.lookup x lmap of
         Just lr -> Right (leafFun lr)
-        Nothing -> do ty <- findRuleDataTypeName rmap x x
-                      return $ text ("pp" ++ ty)
+        Nothing -> text <$> printerFor plan x
 
 -- A payload token leaf as an expression over its bound variable: a String
 -- payload is emitted verbatim, anything else via 'show' (best effort; a
@@ -236,32 +354,20 @@ unwordsExpr exprs = text "unwords" <+> brackets (hcat (punctuate (text ", ") exp
 -- indentation.
 genPPBlock :: NormalGrammar -> Either Diagnostic String
 genPPBlock grammar = do
-    bodies <- mapM (genBlockRule rmap lmap blocky) named
-    return $ render $ vcat (header : engineDoc : map (\d -> text "" $$ d) bodies)
+    bodies <- mapM (genBlockRule plan lmap blocky) named
+    return $ render $ vcat (ppHeader plan grammar : engineDoc : map (\d -> text "" $$ d) bodies)
   where
-    name = getNGrammarName grammar
-    rmap = rulesMap grammar
+    plan = makePlan PPBlock grammar lmap
     lmap = mkLexMap grammar
     named = normalRulesNamed (getSyntaxRuleGroups grammar)
     blocky = blockyTypes lmap named
-    usesIntercalate = grammarHasList grammar
-    header = vcat $
-        [ text (provenanceBanner name)
-        , text "-- Block-layout pretty-printer (task 9b): indentation and line breaks for"
-        , text "-- bracket-structured languages. Layout comes structurally from block lists"
-        , text "-- (statement/declaration lists), so it adds no parentheses and no charset is"
-        , text "-- baked in. The only guarantee is the semantic round-trip parse (print ast)"
-        , text "-- == ast; comments and the original whitespace are not recovered (lossy)."
-        , text ("module " ++ name ++ "PP where")
-        , text ("import " ++ name ++ "Parser")
-        ] ++ [ text "import Data.List (intercalate)" | usesIntercalate ]
     engineDoc = text "" $$ vcat (map text ppEngine)
 
-genBlockRule :: RulesMap -> LexMap -> Set.Set ID -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
-genBlockRule rmap lmap blocky (typeName, clause) = case clause of
-    STMany _ cl msep -> genBlockList rmap lmap blocky typeName cl msep
-    STOpt cl         -> genBlockOpt rmap lmap typeName cl
-    STAltOfSeq seqs  -> genBlockData rmap lmap typeName seqs
+genBlockRule :: Plan -> LexMap -> Set.Set ID -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
+genBlockRule plan lmap blocky (typeName, clause) = case clause of
+    STMany _ cl msep -> genBlockList plan lmap blocky typeName cl msep
+    STOpt cl         -> genBlockOpt plan lmap typeName cl
+    STAltOfSeq seqs  -> genData plan lmap typeName seqs
 
 -- The types whose values are statement/declaration-shaped: a type some of
 -- whose constructors contain a statement-terminator literal (';'). A
@@ -300,25 +406,15 @@ laySig :: String -> Doc
 laySig typeName =
     text ("lay" ++ typeName) <+> text "::" <+> text typeName <+> text "-> [PpItem]"
 
-genBlockData :: RulesMap -> LexMap -> ID -> [STSeq] -> Either Diagnostic Doc
-genBlockData rmap lmap typeName seqs = do
-    arms <- mapM genArm (filter needGenereateAlt seqs)
-    return $ vcat (blockEntry typeName ++ arms)
-  where
-    genArm (STSeq ctor clauses) = do
-        pieces <- mapM (blockPiece rmap lmap) (numberFields clauses)
-        let lhs = text ("lay" ++ typeName) <+> parens (armPattern ctor clauses)
-        return $ lhs <+> text "=" <+> concatExpr pieces
-
 -- A block list indents and line-breaks its elements; an inline list (any
 -- other separator, e.g. ',') stays on one line like flat mode. An empty list
 -- emits nothing in either case, so an empty '{ }'/'begin end' stays inline.
-genBlockList :: RulesMap -> LexMap -> Set.Set ID -> ID -> SyntaxSimpleClause
+genBlockList :: Plan -> LexMap -> Set.Set ID -> ID -> SyntaxSimpleClause
              -> Maybe SyntaxSimpleClause -> Either Diagnostic Doc
-genBlockList rmap lmap blocky typeName elemCl msep = do
-    elemFun <- blockElemFun rmap lmap elemCl
+genBlockList plan lmap blocky typeName elemCl msep = do
+    elemFun <- blockElemFun plan lmap elemCl
     let sepText  = fmap (ignoreLiteral lmap . clauseId) msep
-        elemTy   = Map.lookup (clauseId elemCl) rmap
+        elemTy   = Map.lookup (clauseId elemCl) (ruleTypes plan)
         elemBlocky = maybe False (`Set.member` blocky) elemTy
         elems    = "(map " ++ elemFun ++ " xs)"
         body
@@ -333,16 +429,16 @@ genBlockList rmap lmap blocky typeName elemCl msep = do
               ++ show (maybe "" id sepText) ++ "] " ++ elems
     return $ vcat (blockEntry typeName ++ [text body])
 
-genBlockOpt :: RulesMap -> LexMap -> ID -> SyntaxSimpleClause -> Either Diagnostic Doc
-genBlockOpt rmap lmap typeName elemCl = do
-    elemFun <- blockElemFun rmap lmap elemCl
+genBlockOpt :: Plan -> LexMap -> ID -> SyntaxSimpleClause -> Either Diagnostic Doc
+genBlockOpt plan lmap typeName elemCl = do
+    elemFun <- blockElemFun plan lmap elemCl
     return $ vcat (blockEntry typeName ++ [text ("lay" ++ typeName ++ " = maybe [] " ++ elemFun)])
 
 -- The function to map/maybe over a list or optional element in block mode: a
 -- nonterminal's lay<Type>, or a [PpItem]-producing lambda for a token leaf (a
 -- list/option over a value-less token is rejected upstream).
-blockElemFun :: RulesMap -> LexMap -> SyntaxSimpleClause -> Either Diagnostic String
-blockElemFun rmap lmap cl = case cl of
+blockElemFun :: Plan -> LexMap -> SyntaxSimpleClause -> Either Diagnostic String
+blockElemFun plan lmap cl = case cl of
     SSId x     -> resolve x
     SSLifted x -> resolve x
     SSIgnore x -> Left (ppInternal ("list/optional element is the ignored token '"
@@ -352,8 +448,7 @@ blockElemFun rmap lmap cl = case cl of
         Just LexicalRule{ getLRuleDataType = "String" } -> Right "(\\v -> [PpTok v])"
         Just LexicalRule{}                              -> Right "(\\v -> [PpTok (show v)])"
         Just MacroRule{}                                -> Right "(\\v -> [PpTok v])"
-        Nothing -> do ty <- findRuleDataTypeName rmap x x
-                      return ("lay" ++ ty)
+        Nothing -> printerFor plan x
 
 -- Whether a list lays out as a block (indented, one element per line). A ';'
 -- separator always means a statement list. A separatorless list is a block
@@ -368,12 +463,12 @@ isBlockSep _          _          = False
 -- One clause as a [PpItem] expression for block mode (mirrors genExprs but
 -- builds layout items): a fixed literal is a PpTok, a payload token its
 -- stored value, a nonterminal a spliced lay<Type>.
-blockPiece :: RulesMap -> LexMap -> (Int, SyntaxSimpleClause) -> Either Diagnostic Doc
+blockPiece :: Plan -> LexMap -> (Int, SyntaxSimpleClause) -> Either Diagnostic Doc
 blockPiece _    lmap (_, SSIgnore x) = Right $ text ("[PpTok " ++ show (ignoreLiteral lmap x) ++ "]")
-blockPiece rmap lmap (i, SSId x) = case Map.lookup x lmap of
+blockPiece plan lmap (i, SSId x) = case Map.lookup x lmap of
     Just lr -> Right (leafItems lr ("x" ++ show i))
-    Nothing -> do ty <- findRuleDataTypeName rmap x x
-                  return $ text ("lay" ++ ty) <+> text ("x" ++ show i)
+    Nothing -> do fun <- printerFor plan x
+                  return $ text fun <+> text ("x" ++ show i)
 blockPiece _ _ (_, SSLifted x) =
     Left (ppInternal ("lifted clause '" ++ x ++ "' survived into a printable constructor"))
 

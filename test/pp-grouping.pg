@@ -1,0 +1,16 @@
+grammar 'Grouping';
+
+# The entry rule requires two pairs. The body prints without either pair.
+Root = '(' ,Middle ')' ;
+Root: Middle = '(' ,Inner ')' ;
+Root: Inner = Items ';' Atom? ';' Box ;
+
+# Both the list proxy and the optional field must use Atom's restrictions.
+Items = Atom+ ~ ',' ;
+Expr = Add: Expr '+' Atom | ,Atom ;
+Expr: Atom = Var: ident | '(' ,Expr ')' ;
+
+# This pair is part of a constructor and must be printed exactly once.
+Box = '(' Expr ')' ;
+ident = [a-z]+ ;
+Ignore: ws = [ \t\n]+ ;

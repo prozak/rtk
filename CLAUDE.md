@@ -29,7 +29,7 @@ RTK (Rewrite ToolKit) is a tool for generating parser and rewrite facilities fro
 - `src/generated/Frontend.hs` - front-end entry points, the shared
   token-text cleanup, and accessors over the generated AST
 - `Normalize.hs` - Grammar normalization and transformation
-- `GenAST.hs`, `GenQ.hs`, `GenX.hs`, `GenY.hs` - Code generators
+- `GenAST.hs`, `GenPP.hs`, `GenQ.hs`, `GenX.hs`, `GenY.hs` - Code generators
 
 ### Build Tools
 - `rtk.cabal` - Cabal package configuration
@@ -276,17 +276,14 @@ GenQ or Normalize.
 make test-pp                         # generate <Name>PP.hs, compile, round-trip
 ```
 
-`--generate-pp` emits an opt-in fifth artifact `<Name>PP.hs` (a `base`-only
-pretty-printer over the generated AST; see `GenPP.hs`). `--pp-layout=flat`
-(default, task 9a) is one line per construct; `--pp-layout=block` (task 9b)
-indents bracket-structured languages, with indentation derived structurally
-from statement/declaration lists (no bracket charset). `make test-pp`
-generates the flat printers for the opt-in grammars (`p`, `sandbox`) plus the
-capstone (`grammar.pg`), and the block printers for `block.pg` and the
-c-compiler `c.pg`, compiles them all, and asserts the semantic round-trip
-`parse (print ast) == ast` over a corpus of fragments (block layout is
-whitespace, so it round-trips identically to flat). It is the correctness
-oracle for the structural printer — keep it green when touching GenPP. The
+`--generate-pp` emits `<Name>PP.hs`, a `base`-only pretty-printer over the
+generated AST. `--pp-layout=flat` (default) separates tokens with spaces.
+`--pp-layout=block` indents statement and declaration lists. Both layouts
+use the child rule to recover parentheses erased by transparent lifts.
+`make test-pp` builds the printers for P, Sandbox, Grammar, Block, C and
+Grouping in both layouts. Each run checks tree equality, a stable second
+print, and the [bootstrap fixed point](BOOTSTRAP.md#the-fixed-point) from
+the printed `grammar.pg`. Keep these checks green when touching GenPP. The
 `p`/`sandbox` (flat) and `block` (block) `<Name>PP.hs` goldens (gated by
 `TestSupport.ppGoldenGrammars`) are also compiled by
 `make test-compile-goldens`.

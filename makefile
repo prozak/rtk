@@ -267,32 +267,30 @@ test-java-qq: build test-out/JavaLexer.hs test-out/JavaParser.hs test-out/JavaQQ
 	cabal exec -- ghc --make -itest-out test-out/java-qq-test.hs -o test-out/java-qq-test
 	test-out/java-qq-test
 
-# Pretty-printer round-trip tests (tasks 9a/9b): generate the opt-in printers
-# (flat for p/sandbox/grammar, block for block/c), compile them alongside their
-# parsers, and assert parse (print ast) == ast over a corpus of source
-# fragments. This is the safety oracle that makes the structural printer safe
-# to ship - a dropped token or under-parenthesization fails here. Block layout
-# is whitespace-only, so the block-mode cases prove layout never changes the
-# parse (the same round-trip stays green in either layout).
-test-pp: build | test-out
-	$(RTK_EXEC) --generate-pp test-grammars/p.pg test-out
-	$(RTK_EXEC) --generate-pp test-grammars/sandbox.pg test-out
-	$(RTK_EXEC) --generate-pp test-grammars/grammar.pg test-out
-	$(RTK_EXEC) --generate-pp --pp-layout=block test-grammars/block.pg test-out
-	$(RTK_EXEC) --generate-pp --pp-layout=block tutorials/c-compiler/c.pg test-out
-	cabal exec alex -- -g test-out/PLexer.x -o test-out/PLexer.hs
-	cabal exec happy -- test-out/PParser.y --ghc -o test-out/PParser.hs
-	cabal exec alex -- -g test-out/SandboxLexer.x -o test-out/SandboxLexer.hs
-	cabal exec happy -- test-out/SandboxParser.y --ghc -o test-out/SandboxParser.hs
-	cabal exec alex -- -g test-out/GrammarLexer.x -o test-out/GrammarLexer.hs
-	cabal exec happy -- test-out/GrammarParser.y --ghc -o test-out/GrammarParser.hs
-	cabal exec alex -- -g test-out/BlockLexer.x -o test-out/BlockLexer.hs
-	cabal exec happy -- test-out/BlockParser.y --ghc -o test-out/BlockParser.hs
-	cabal exec alex -- -g test-out/CLexer.x -o test-out/CLexer.hs
-	cabal exec happy -- test-out/CParser.y --ghc -o test-out/CParser.hs
-	$(CP) test-grammars/pp-roundtrip-test.hs test-out
-	cabal exec -- ghc --make -itest-out test-out/pp-roundtrip-test.hs -o test-out/pp-roundtrip-test
-	test-out/pp-roundtrip-test
+# Exercise both layouts in isolation. Their generated modules have the same
+# names, so each needs its own Haskell sources and object directory.
+.PHONY: test-pp-flat test-pp-block
+test-pp: test-pp-flat test-pp-block
+
+test-pp-flat test-pp-block: test-pp-%: build | test-out
+	@set -e; out="test-out/pp-$*"; $(MKDIR_P) "$$out"; \
+	for src in test-grammars/p.pg test-grammars/sandbox.pg test-grammars/grammar.pg \
+	           test-grammars/block.pg tutorials/c-compiler/c.pg test/pp-grouping.pg; do \
+		$(RTK_EXEC) --generate-pp --pp-layout=$* "$$src" "$$out"; \
+	done; \
+	for name in P Sandbox Grammar Block C Grouping; do \
+		cabal exec alex -- -g "$$out/$${name}Lexer.x" -o "$$out/$${name}Lexer.hs"; \
+		cabal exec happy -- "$$out/$${name}Parser.y" --ghc -o "$$out/$${name}Parser.hs"; \
+	done; \
+	cabal exec -- ghc --make -i -i"$$out" -outputdir "$$out" \
+		test-grammars/pp-roundtrip-test.hs -o "$$out/pp-roundtrip-test"; \
+	"$$out/pp-roundtrip-test" "$*" "$$out/grammar.pg" test-grammars/*.pg tutorials/*/*.pg; \
+	$(RTK_EXEC) --generate-pp --pp-layout=$* "$$out/grammar.pg" "$$out/regenerated"; \
+	for file in GrammarLexer.x GrammarParser.y GrammarQQ.hs; do \
+		cmp "test/golden/grammar/$$file" "$$out/regenerated/$$file"; \
+	done; \
+	cmp "$$out/GrammarPP.hs" "$$out/regenerated/GrammarPP.hs"; \
+	echo "Printed grammar reproduces the bootstrap snapshot and printer ($*)"
 
 # The user-facing rewrite recipe (task 8d): QQ patterns as match arms of an
 # ordinary function, applied everywhere with SYB - see "Rewriting parsed

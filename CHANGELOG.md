@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Generated printers now recover parentheses from lifted grammar rules in
+  both layouts. For example, printing `(A | B)*` preserves the scope of the
+  repetition (#264). `make test-pp` checks both layouts on the test and
+  tutorial grammars and regenerates RTK's front end from the printed
+  `grammar.pg` (#294, #295).
+
 ### Fixed
+- Both grammar lexers consume escapes in character classes as pairs. A
+  literal backslash at the end of a class can now precede another class
+  on the same line, as in `[\\][a]` (#204).
 - A quasi-quote can now splice or bind both a single element and a whole
   list of that type, regardless of which rule is declared first (#162).
   For example, `$blockItem1` and `$stmts` can appear together in a C

@@ -147,14 +147,19 @@ The generated module depends only on `base` (it imports its grammar's
 rule-group type; for the start type that is the printer you call on a parsed
 AST.
 
-**v1 is correctness-first, not pretty.** It emits exactly one space between
-tokens, with no indentation or alignment, and adds no parentheses of its own.
-The only guarantee is the semantic round-trip `parse (print ast) == ast` —
-not byte-faithful reproduction: comments and the original whitespace are lost
-because the AST is lossy. Repetition over an un-parenthesized alternation does
-not round-trip in v1 (a structural printer re-associates it on reparse);
-auto-parenthesization is a later task. The `make test-pp` target is the
-round-trip oracle.
+Both layouts infer parentheses from the grammar. A bare lift such as
+`,Term` passes a value through unchanged. A lift such as `'(' ,Expr ')'`
+does the same while consuming one pair of parentheses. Within a shared
+AST type, the printer chooses the fewest such pairs needed to fit each
+child into its parent's rule. This preserves the grouping in `(A | B)*`
+and `A (B C)` in the grammar language. If `'(' Expr ')'` builds its own
+constructor, that constructor's printer emits the delimiters directly.
+
+The target is `parse (print ast) == ast`. Check this on your own inputs,
+especially for ambiguous grammars, other discarded delimiters or token
+conversions that lose the original spelling. Ignored comments and original
+spacing are lost. Run `make test-pp` to exercise both layouts on RTK's
+[round-trip corpus](test-grammars/pp-roundtrip-test.hs).
 
 **Example:**
 ```bash
@@ -165,20 +170,16 @@ rtk test-grammars/p.pg test-out --generate-pp   # also writes test-out/PPP.hs
 Choose the pretty-printer's layout (only meaningful with `--generate-pp` or
 `--debug-pp-spec`).
 
-- `flat` (default) — one space between tokens, no indentation; the
-  correct-not-pretty layout described above. Byte-for-byte unchanged.
+- `flat` (default) separates tokens with spaces and adds no indentation.
 - `block` — indents and line-breaks bracket-structured languages so output
   reads like hand-written source. Indentation comes purely from *block lists*
   (statement/declaration lists), so the `{` `}` / `begin` `end` delimiters
   need no special handling and a grammar with no block lists degrades to flat.
 
-Both layouts keep the same guarantee (`parse (print ast) == ast`) and the same
-`base`-only dependency (block mode adds a small in-module layout engine).
-Layout is whitespace, which every grammar in the corpus ignores, so block
-layout never changes the parse — it is heuristic *readability*, not
-correctness. Quality is language-dependent: bracket/terminator languages
-(C-like, PL/0's `begin`/`end`) read well; preamble-heavy grammars may run
-together — see the task 9b notes in `CHANGELOG.md`.
+Block mode adds a small layout engine to the generated module. It assumes
+that whitespace between tokens does not affect the parse. Indentation
+works best for languages such as C and PL/0 with explicit statement
+terminators. Preambles may run together.
 
 **Example:**
 ```bash

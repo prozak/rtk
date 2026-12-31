@@ -25,6 +25,7 @@ import qualified GrammarParser as GP
 
 import Diagnostics (Diagnostic (..), SourcePos (..), renderDiagnostic)
 import Frontend (grammarRules, ruleClause, ruleName, ruleTypeName)
+import GenPP (PPLayout(..), genPP)
 import GenX (isAlexEscape)
 import Grammar (isClauseSeqLifted)
 import GrammarParser (Clause)
@@ -50,10 +51,30 @@ main = do
         , TestLabel "pipeline error handling" errorHandlingTests
         , TestLabel "normalization behavior" normalizationTests
         , TestLabel "named constructors" namedConstructorTests
+        , TestLabel "pretty-printer lift cycles" testGroupingCycle
         , TestLabel "self-hosted front end" selfHostedFrontEndTests
         , TestLabel "compiled-in quasi-quoter (GrammarQQ)" grammarQQTests
         ] ++ perGrammar ++ astEquality
     when (errors results + failures results /= 0) exitFailure
+
+-- B can reach E through C without parentheses. Adding a shorter but
+-- parenthesized path must leave both printers unchanged. The E -> B lift
+-- closes a zero-cost cycle, so test generation without running Happy.
+testGroupingCycle :: Test
+testGroupingCycle = TestList
+    [ TestLabel (show mode) $ TestCase $ do
+        let generate extra = normalizeGrammarSource (unwords
+                [ "grammar 'Cycle';"
+                , "E = Var: ident | Nest: '[' B ']' | ,B ;"
+                , "E: B = " ++ extra ++ ",C ;"
+                , "E: C = ,E ;"
+                , "ident = [a-z]+ ;"
+                ]) >>= genPP mode
+        case generate "" of
+            Left d -> assertFailure (show d)
+            Right bare -> assertEqual "prefer the longer bare path"
+                (Right bare) (generate "'(' ,E ')' | ")
+    | mode <- [PPFlat, PPBlock] ]
 
 -- | Normalize without constructor-name filling, returning the diagnostic on
 -- failure. Used by the error-handling tests.
@@ -143,7 +164,23 @@ tokenProcessingTests = TestList
                        (processTokens (map at [StrLit "'\\''", BigStr "\"\"\"a\"\"\"", BigStr "\"\"\"b\"\"\""]))
     , TestLabel "a '\\f' keyword survives to the generated lexer" testFormFeedReachesLexer
     , TestLabel "a backslash in a character class is emitted Alex-escaped" testBackslashClassEscaped
+    , TestLabel "character class escapes stop at the right bracket" testClassBoundaries
     ]
+
+-- In flat output all the lexical rules can share one line. A literal
+-- backslash must not eat the closing bracket and merge adjacent classes.
+testClassBoundaries :: Test
+testClassBoundaries = TestList
+    [ TestLabel label $ TestCase $ do
+        let src = "grammar 'G'; cls = [\\\\][\\]][a] ; next = [^b] ;"
+            expected = [gpSeq (map (GP.Regex np) ["\\", "]", "a"]), GP.Regex np "^b"]
+        assertEqual "classes and rule boundaries" (Right expected)
+            (map ruleClause . grammarRules <$> parseSrc src)
+        expectDiagnostic "escaped bracket without a closing bracket"
+            (parseSrc "grammar 'G';\ncls = [\\] ;") $ \d ->
+                assertEqual "start of class" (Just (SourcePos 2 7)) (diagPos d)
+    | (label, parseSrc) <- [("generated", parseGrammarSourceGenerated),
+                            ("hand-written", parseGrammarSource)] ]
 
 -- | End-to-end: a '\f' keyword must reach the generated Alex spec as the bare
 -- \f escape (neither stripped to a literal 'f' nor quoted as "\f", which Alex
@@ -180,10 +217,7 @@ testBackslashClassEscaped = TestCase $
                 assertBool "negated class mixing both kinds keeps each one intact"
                     ("[^\\\"\\\\\\n\\r]" `isInfixOf` lexerSpec)
   where
-    -- the backslash class must end its source line: the grammar lexer reads
-    -- '\]' as an escape pair, so [\\] followed by another ']' on the same
-    -- line would mis-lex (see the backslash macro comment in java.pg)
-    src = unlines
+    src = unwords
         [ "grammar 'Bs';"
         , "S = cls tab nq ;"
         , "cls = 'x' [\\\\] ;"

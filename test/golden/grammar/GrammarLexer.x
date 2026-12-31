@@ -44,7 +44,7 @@ tokens :- "tok_Clause_dummy_10" { simple Tk__tok_Clause_dummy_10 }
           ("/*"  ([^\*]| [\*]  [^\/]| [\n])*  "*/") ;
           ("#"  .*  [\n]) ;
           ([\ \t\n]+) ;
-          ("["  ([^\]]| "\]")*  "]") { simple1 $  Tk__regexplit . (id) }
+          ("["  ([^\\\]]| $backslash  .)*  "]") { simple1 $  Tk__regexplit . (id) }
           ($dq  $dq  $dq  ($ndq| $dq  $ndq| $dq  $dq  $ndq| [\n])*  $dq  $dq  $dq) { simple1 $  Tk__bigstr . (id) }
           ("'"  ([^\\']| $backslash  .)*  "'") { simple1 $  Tk__str . (id) }
           ([a-zA-Z]  [A-Za-z0-9_]*) { simple1 $  Tk__id . (id) }

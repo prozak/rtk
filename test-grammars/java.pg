@@ -1015,13 +1015,7 @@ char  = '\'' . '\''
 # Allow backslash followed by any char for escape sequences
 string  = [\"] ([^\"\\\n\r] | backslash .)* [\"] ;
 
-# The literal-backslash class, as a charset macro. The grammar lexer reads
-# '\]' as an escape pair inside [...], so a class ENDING in a backslash
-# (like this one) mis-lexes whenever another ']' follows it on the same
-# line; the macro pins the class at a line end once instead of constraining
-# every use site. (It used to be spelled [\\x5C] at each use, leaking
-# Alex's hex escape through the then-unescaped bracket translation -
-# issue #95.)
+# Shared by character and string escape sequences.
 @symmacro
 backslash = [\\] ;
 
