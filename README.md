@@ -116,6 +116,10 @@ the [C printer](tutorials/c-compiler/c.pg) keeps the grouping in
 `a - (b - c)` and prints `(a - b) - c` as `a - b - c`.
 Ignored comments and original spacing are lost.
 
+If an ignored field (`!`) or list separator (`~`) has no fixed literal
+spelling, printer generation reports the rule and symbol. Keep variable
+text in the AST or use a literal such as `','` for the separator.
+
 Choose `--pp-layout=flat` (the default) for space-separated tokens or
 `--pp-layout=block` to indent statement lists in languages such as C and
 PL/0. See the [round-trip tests](test-grammars/pp-roundtrip-test.hs) for

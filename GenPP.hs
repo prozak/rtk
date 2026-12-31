@@ -27,7 +27,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 
 import Syntax
-import Grammar (literalTokenText)
+import Grammar (literalTokenText, normalRules)
 import GenAST (isAntiConstructor, normalRulesNamed, RulesMap, rulesMap,
                findRuleDataTypeName, needGenereateAlt)
 import Diagnostics (Diagnostic(..))
@@ -85,14 +85,52 @@ data Plan = Plan
     { layout :: PPLayout
     , ruleTypes :: RulesMap
     , groupings :: Groupings
+    , literals :: Map.Map ID String
     }
 
-makePlan :: PPLayout -> NormalGrammar -> LexMap -> Plan
-makePlan ppLayout grammar tokens = Plan ppLayout (rulesMap grammar) $
-    Map.unions (map forGroup groups)
+-- Ignored fields and list separators leave no value in the AST. Check their
+-- spellings while we still have rule names and all the lifted alternatives.
+checkDiscarded :: Map.Map ID String -> Set.Set ID -> [SyntaxRule] -> Either Diagnostic ()
+checkDiscarded fixed proxies rules = mapM_ checkRule rules
+  where
+    checkRule (SyntaxRule r clause) = case clause of
+        STAltOfSeq alts -> mapM_ (checkIgnored r) [n | STSeq _ cs <- alts, SSIgnore n <- cs]
+        STMany _ _ (Just separator) -> checkSeparator r (clauseId separator)
+        STMany _ _ Nothing -> Right ()
+        STOpt _ -> Right ()
+    checkIgnored r n = require r n symbol "Remove '!' to keep its value or use a literal."
+      where symbol | Set.member n proxies = "ignored group '!(...)'"
+                   | otherwise = "ignored symbol '!" ++ n ++ "'"
+    checkSeparator r n = require r n symbol
+        "Use a literal separator or keep the separator in the AST."
+      where symbol | Set.member n proxies = "inline list separator"
+                   | otherwise = "list separator '" ++ n ++ "'"
+    require r n symbol hint
+        | Map.member n fixed = Right ()
+        | otherwise = Left $ Diagnostic Nothing (Just ("in rule '" ++ owner parents r ++ "'"))
+            ("cannot generate a pretty-printer because " ++ symbol
+             ++ " has no fixed literal spelling. " ++ hint)
+
+    -- Normalization extracts nested clauses into private rules. Follow only
+    -- those references back to the source rule when reporting an error.
+    parents = Map.fromList [(n, r) | SyntaxRule r c <- rules, n <- refs c, Set.member n proxies]
+    refs (STAltOfSeq alts) = [clauseId c | STSeq _ cs <- alts, c <- cs]
+    refs (STMany _ c ms) = clauseId c : maybe [] (pure . clauseId) ms
+    refs (STOpt c) = [clauseId c]
+    owner links r = case Map.lookup r links of
+        Nothing -> r
+        Just parent -> owner (Map.delete r links) parent
+
+makePlan :: PPLayout -> NormalGrammar -> LexMap -> Either Diagnostic Plan
+makePlan ppLayout grammar tokens = do
+    checkDiscarded fixed (getProxyRules info) (normalRules groups)
+    return $ Plan ppLayout (rulesMap grammar) (Map.unions (map forGroup groups)) fixed
   where
     groups = getSyntaxRuleGroups grammar
-    starts = getRuleToStartInfo (getGrammarInfo grammar)
+    info = getGrammarInfo grammar
+    starts = getRuleToStartInfo info
+    fixed = Map.mapMaybe (literalTokenText . getLClause) tokens
+
     -- Only generate a helper for an actual entry point or child position.
     referenced = Set.fromList $
         map getSDataTypeName groups ++
@@ -102,7 +140,7 @@ makePlan ppLayout grammar tokens = Plan ppLayout (rulesMap grammar) $
     children (STOpt c) = [clauseId c]
 
     keyword n = case Map.lookup n tokens of
-        Just LexicalRule{getLRuleDataType = "Keyword", getLClause = c} -> literalTokenText c
+        Just LexicalRule{getLRuleDataType = "Keyword"} -> Map.lookup n fixed
         _ -> Nothing
     liftEdge [SSLifted s] = Just (s, 0)
     liftEdge [SSIgnore l, SSLifted s, SSIgnore r]
@@ -242,10 +280,10 @@ ppHeader plan grammar = vcat $ map text $
 
 genPPFlat :: NormalGrammar -> Either Diagnostic String
 genPPFlat grammar = do
+    plan <- makePlan PPFlat grammar lmap
     bodies <- mapM (genPPRule plan lmap) (normalRulesNamed (getSyntaxRuleGroups grammar))
     return $ render $ vcat (ppHeader plan grammar : map (\d -> text "" $$ d) bodies)
   where
-    plan = makePlan PPFlat grammar lmap
     lmap = mkLexMap grammar
 
 genPPRule :: Plan -> LexMap -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
@@ -265,9 +303,8 @@ genPPList :: Plan -> LexMap -> ID -> SyntaxSimpleClause
           -> Maybe SyntaxSimpleClause -> Either Diagnostic Doc
 genPPList plan lmap typeName elemCl msep = do
     elemPP <- elemPrinter plan lmap elemCl
-    let sepText = case msep of
-                    Just sc -> " " ++ ignoreLiteral lmap (clauseId sc) ++ " "
-                    Nothing -> " "
+    separator <- traverse (fixedText plan . clauseId) msep
+    let sepText = maybe " " (\s -> " " ++ s ++ " ") separator
         body = text ("pp" ++ typeName) <+> text "xs" <+> text "="
                <+> text "intercalate" <+> text (show sepText)
                <+> parens (text "map" <+> elemPP <+> text "xs")
@@ -292,7 +329,9 @@ genExprs plan lmap = go 1
     go :: Int -> [SyntaxSimpleClause] -> Either Diagnostic [Doc]
     go _ []       = Right []
     go i (c : cs) = case c of
-        SSIgnore x -> (text (show (ignoreLiteral lmap x)) :) <$> go i cs
+        SSIgnore x -> do spelling <- fixedText plan x
+                         rest <- go i cs
+                         return (text (show spelling) : rest)
         SSId x     -> do e    <- idExpr plan lmap x ("x" ++ show i)
                          rest <- go (i + 1) cs
                          return (e : rest)
@@ -354,13 +393,13 @@ unwordsExpr exprs = text "unwords" <+> brackets (hcat (punctuate (text ", ") exp
 -- indentation.
 genPPBlock :: NormalGrammar -> Either Diagnostic String
 genPPBlock grammar = do
+    plan <- makePlan PPBlock grammar lmap
+    let blocky = blockyTypes plan named
     bodies <- mapM (genBlockRule plan lmap blocky) named
     return $ render $ vcat (ppHeader plan grammar : engineDoc : map (\d -> text "" $$ d) bodies)
   where
-    plan = makePlan PPBlock grammar lmap
     lmap = mkLexMap grammar
     named = normalRulesNamed (getSyntaxRuleGroups grammar)
-    blocky = blockyTypes lmap named
     engineDoc = text "" $$ vcat (map text ppEngine)
 
 genBlockRule :: Plan -> LexMap -> Set.Set ID -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
@@ -378,13 +417,13 @@ genBlockRule plan lmap blocky (typeName, clause) = case clause of
 -- continuations ('.' id)* - on one line. (';' is the statement terminator
 -- the layout heuristic already recognizes; ';'-separated lists are blocks
 -- regardless, see isBlockSep.)
-blockyTypes :: LexMap -> [(ID, SyntaxTopClause)] -> Set.Set ID
-blockyTypes lmap named = Set.fromList
+blockyTypes :: Plan -> [(ID, SyntaxTopClause)] -> Set.Set ID
+blockyTypes plan named = Set.fromList
     [ ty | (ty, STAltOfSeq seqs) <- named
          , any hasTerminator (filter needGenereateAlt seqs) ]
   where
     hasTerminator (STSeq _ clauses) = any isTerminator clauses
-    isTerminator (SSIgnore x) = ignoreLiteral lmap x `elem` terminatorLiterals
+    isTerminator (SSIgnore x) = maybe False (`elem` terminatorLiterals) (Map.lookup x (literals plan))
     isTerminator _            = False
 
 -- Statement-terminator literals recognized by the block-layout heuristic.
@@ -413,8 +452,8 @@ genBlockList :: Plan -> LexMap -> Set.Set ID -> ID -> SyntaxSimpleClause
              -> Maybe SyntaxSimpleClause -> Either Diagnostic Doc
 genBlockList plan lmap blocky typeName elemCl msep = do
     elemFun <- blockElemFun plan lmap elemCl
-    let sepText  = fmap (ignoreLiteral lmap . clauseId) msep
-        elemTy   = Map.lookup (clauseId elemCl) (ruleTypes plan)
+    sepText <- traverse (fixedText plan . clauseId) msep
+    let elemTy = Map.lookup (clauseId elemCl) (ruleTypes plan)
         elemBlocky = maybe False (`Set.member` blocky) elemTy
         elems    = "(map " ++ elemFun ++ " xs)"
         body
@@ -464,7 +503,9 @@ isBlockSep _          _          = False
 -- builds layout items): a fixed literal is a PpTok, a payload token its
 -- stored value, a nonterminal a spliced lay<Type>.
 blockPiece :: Plan -> LexMap -> (Int, SyntaxSimpleClause) -> Either Diagnostic Doc
-blockPiece _    lmap (_, SSIgnore x) = Right $ text ("[PpTok " ++ show (ignoreLiteral lmap x) ++ "]")
+blockPiece plan _ (_, SSIgnore x) = do
+    spelling <- fixedText plan x
+    return $ text ("[PpTok " ++ show spelling ++ "]")
 blockPiece plan lmap (i, SSId x) = case Map.lookup x lmap of
     Just lr -> Right (leafItems lr ("x" ++ show i))
     Nothing -> do fun <- printerFor plan x
@@ -533,13 +574,11 @@ armPattern ctor clauses = hsep (text ctor : map text (posPat ++ vars))
         vars    = [ "x" ++ show i | i <- [1 .. nFields] ]
         posPat  = if isAntiConstructor ctor then [] else ["_"]
 
--- The source text of a fixed-literal token (keyword/punctuation). A token
--- whose clause is not a bare literal - or a name that is no lexical rule at
--- all (an ignored !nonterminal) - has no recoverable spelling, so its name is
--- the fallback; such a gap surfaces as a round-trip failure, by design.
-ignoreLiteral :: LexMap -> ID -> String
-ignoreLiteral lmap x =
-    maybe x id (Map.lookup x lmap >>= literalTokenText . getLClause)
+-- checkDiscarded has already checked all references before merging rules.
+fixedText :: Plan -> ID -> Either Diagnostic String
+fixedText plan x = case Map.lookup x (literals plan) of
+    Just spelling -> Right spelling
+    Nothing -> Left (ppInternal ("unchecked literal '" ++ x ++ "'"))
 
 clauseId :: SyntaxSimpleClause -> ID
 clauseId (SSId n)     = n

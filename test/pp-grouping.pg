@@ -3,14 +3,17 @@ grammar 'Grouping';
 # The entry rule requires two pairs. The body prints without either pair.
 Root = '(' ,Middle ')' ;
 Root: Middle = '(' ,Inner ')' ;
-Root: Inner = Items ';' Atom? ';' Box ;
+Root: Inner = Items !semi Atom? !semi Box ;
 
 # Both the list proxy and the optional field must use Atom's restrictions.
-Items = Atom+ ~ ',' ;
+Items = Atom+ ~ comma ;
 Expr = Add: Expr '+' Atom | ,Atom ;
 Expr: Atom = Var: ident | '(' ,Expr ')' ;
 
 # This pair is part of a constructor and must be printed exactly once.
 Box = '(' Expr ')' ;
+# Named tokens also have a recoverable spelling when defined by a literal.
+semi = ';' ;
+comma = ',' ;
 ident = [a-z]+ ;
 Ignore: ws = [ \t\n]+ ;

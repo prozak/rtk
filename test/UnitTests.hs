@@ -52,10 +52,41 @@ main = do
         , TestLabel "normalization behavior" normalizationTests
         , TestLabel "named constructors" namedConstructorTests
         , TestLabel "pretty-printer lift cycles" testGroupingCycle
+        , TestLabel "discarded text in pretty-printers" testDiscardedText
         , TestLabel "self-hosted front end" selfHostedFrontEndTests
         , TestLabel "compiled-in quasi-quoter (GrammarQQ)" grammarQQTests
         ] ++ perGrammar ++ astEquality
     when (errors results + failures results /= 0) exitFailure
+
+-- Parser generation is still valid when a requested printer would have
+-- to guess a spelling. Check the original rule name even for shared types.
+testDiscardedText :: Test
+testDiscardedText = TestList
+    [ TestLabel (show mode ++ " " ++ rules) $ TestCase $ do
+        let src = "grammar 'Discard'; " ++ rules ++ " ident = [a-z]+ ;"
+        g <- either (assertFailure . show) pure (normalizeGrammarSource src)
+        _ <- either (assertFailure . show) pure (artifactsFor g)
+        expectDiagnostic symbol (genPP mode g) $ \d -> do
+            assertEqual "enclosing rule" (Just ("in rule '" ++ owner ++ "'")) (diagContext d)
+            let reason = symbol ++ " has no fixed literal spelling"
+            assertBool (diagMessage d) (reason `isInfixOf` diagMessage d)
+    | mode <- [PPFlat, PPBlock], (owner, symbol, rules) <- rejected ]
+  where
+    rejected =
+        [ ("S", "ignored symbol '!ident'", "S = !ident ';' ;")
+        , ("S", "ignored symbol '!Name'", "S = !Name ';' ; Name = ident ;")
+        , ("Inner", "ignored symbol '!ident'",
+           "S = ,Inner ; S: Inner = !ident ,Atom ; S: Atom = 'x' ;")
+        , ("S", "ignored group '!(...)'", "S = !(ident ident) ';' ;")
+        , ("Items", "list separator 'sep'",
+           "Items = Item+ ~ sep ; Item = ident ; sep = ',' | ';' ;")
+        , ("Items", "list separator 'Sep'",
+           "Items = Item* ~ Sep ; Item = ident ; Sep = ',' | ';' ;")
+        , ("S", "list separator 'sep'",
+           "S = '[' Item+ ~ sep ']' ; Item = ident ; sep = ',' | ';' ;")
+        , ("S", "inline list separator",
+           "S = '[' Item+ ~ (',' | ';') ']' ; Item = ident ;")
+        ]
 
 -- B can reach E through C without parentheses. Adding a shorter but
 -- parenthesized path must leave both printers unchanged. The E -> B lift
