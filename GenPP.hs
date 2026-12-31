@@ -27,7 +27,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 
 import Syntax
-import Grammar (literalTokenText, normalRules)
+import Grammar (clauseId, literalTokenText, normalRules, sourceRuleName)
 import GenAST (isAntiConstructor, normalRulesNamed, RulesMap, rulesMap,
                findRuleDataTypeName, needGenereateAlt)
 import Diagnostics (Diagnostic(..))
@@ -107,19 +107,11 @@ checkDiscarded fixed proxies rules = mapM_ checkRule rules
                    | otherwise = "list separator '" ++ n ++ "'"
     require r n symbol hint
         | Map.member n fixed = Right ()
-        | otherwise = Left $ Diagnostic Nothing (Just ("in rule '" ++ owner parents r ++ "'"))
+        | otherwise = Left $ Diagnostic Nothing (Just ("in rule '" ++ owner r ++ "'"))
             ("cannot generate a pretty-printer because " ++ symbol
              ++ " has no fixed literal spelling. " ++ hint)
 
-    -- Normalization extracts nested clauses into private rules. Follow only
-    -- those references back to the source rule when reporting an error.
-    parents = Map.fromList [(n, r) | SyntaxRule r c <- rules, n <- refs c, Set.member n proxies]
-    refs (STAltOfSeq alts) = [clauseId c | STSeq _ cs <- alts, c <- cs]
-    refs (STMany _ c ms) = clauseId c : maybe [] (pure . clauseId) ms
-    refs (STOpt c) = [clauseId c]
-    owner links r = case Map.lookup r links of
-        Nothing -> r
-        Just parent -> owner (Map.delete r links) parent
+    owner = sourceRuleName proxies rules
 
 makePlan :: PPLayout -> NormalGrammar -> LexMap -> Either Diagnostic Plan
 makePlan ppLayout grammar tokens = do
@@ -579,11 +571,6 @@ fixedText :: Plan -> ID -> Either Diagnostic String
 fixedText plan x = case Map.lookup x (literals plan) of
     Just spelling -> Right spelling
     Nothing -> Left (ppInternal ("unchecked literal '" ++ x ++ "'"))
-
-clauseId :: SyntaxSimpleClause -> ID
-clauseId (SSId n)     = n
-clauseId (SSLifted n) = n
-clauseId (SSIgnore n) = n
 
 numberFields :: [SyntaxSimpleClause] -> [(Int, SyntaxSimpleClause)]
 numberFields = go 1

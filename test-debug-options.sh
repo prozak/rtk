@@ -188,6 +188,29 @@ echo ""
 
 echo "=== Validation ==="
 test_option "--validate-grammar" "--validate-grammar" "GRAMMAR VALIDATION"
+
+# Separators are dependencies even though the parser drops their values.
+# Check the validation text independently of the CLI exit policy.
+check_separator() {
+    local label="$1" rules="$2" edge="$3" diagnostic="$4" source="${5:-Items}" output
+    local spec="$OUT_DIR/separators.pg"
+    echo -n "Testing $label... "
+    printf "%s\n" "grammar 'Separators';" "Root = Items ;" "$rules" "Item = 'x' ;" > "$spec"
+    output=$($RTK_EXEC "$spec" "$OUT_DIR" --show-rule-graph --validate-grammar 2>&1)
+    if grep -Eq "^  $source -> .*[, ]$edge(,|$)" <<< "$output" &&
+       grep -Fq "$diagnostic" <<< "$output"; then
+        echo -e "${GREEN}PASS${NC}"
+        ((passed++))
+    else
+        echo -e "${RED}FAIL${NC} - $output"
+        ((failed++))
+    fi
+}
+check_separator "missing separator" "Items = Item+ ~ Missing ;" Missing "Missing (referenced by Items)"
+check_separator "nested list" "Items = '[' Item* ~ Missing ']' ;" Missing "Missing (referenced by Items)" 'Rule_[0-9]+'
+check_separator "defined separator" "Items = Item* ~ Sep ; Sep = ',' ;" Sep "No undefined references."
+check_separator "literal separator" "Items = Item+ ~ ',' ;" 'tok_[^, ]+' "No undefined references."
+
 test_option "--unused-rules" "--unused-rules" "UNUSED RULES"
 test_option "--check-left-recursion" "--check-left-recursion" "LEFT RECURSION"
 test_option "--suggest-shortcuts" "--suggest-shortcuts" "SHORTCUT SUGGESTIONS"

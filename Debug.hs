@@ -43,6 +43,7 @@ module Debug
 import qualified GrammarParser as GP
 import qualified Lexer as L
 import Syntax
+import Grammar (clauseRefs, normalRules, sourceRuleName)
 import DebugOptions
 import Diagnostics (showSourcePos)
 import Frontend (grammarName, grammarRules, rulePos, ruleName, ruleTypeName)
@@ -436,14 +437,7 @@ buildDependencyMap :: [SyntaxRuleGroup] -> M.Map String [String]
 buildDependencyMap groups = M.fromList $ map buildForGroup groups
   where
     buildForGroup grp = (getSDataTypeName grp, extractDeps grp)
-    extractDeps grp = nub $ concatMap (extractFromRule . getSClause) (getSRules grp)
-    extractFromRule (STMany _ sc _) = extractFromSimple sc
-    extractFromRule (STOpt sc) = extractFromSimple sc
-    extractFromRule (STAltOfSeq seqs) = concatMap extractFromSeq seqs
-    extractFromSeq (STSeq _ scs) = concatMap extractFromSimple scs
-    extractFromSimple (SSId ruleId) = [ruleId]
-    extractFromSimple (SSLifted ruleId) = [ruleId]
-    extractFromSimple (SSIgnore ruleId) = [ruleId]
+    extractDeps grp = nub $ concatMap (clauseRefs . getSClause) (getSRules grp)
 
 -- | Show a single dependency
 showDependency :: DebugOptions -> (String, [String]) -> IO ()
@@ -468,7 +462,7 @@ runGrammarValidation opts grammar = do
         allLexicalRuleNames = S.fromList $ map getLRuleName lRules
 
     issues <- sequence
-        [ checkUndefinedReferences opts sRuleGroups (allSyntaxRuleNames `S.union` allLexicalRuleNames)
+        [ checkUndefinedReferences opts grammar (allSyntaxRuleNames `S.union` allLexicalRuleNames)
         , checkDuplicateConstructors opts sRuleGroups
         ]
 
@@ -483,28 +477,25 @@ runGrammarValidation opts grammar = do
             return False
 
 -- | Check for undefined rule references
-checkUndefinedReferences :: DebugOptions -> [SyntaxRuleGroup] -> S.Set String -> IO Int
-checkUndefinedReferences opts groups allRules = do
+checkUndefinedReferences :: DebugOptions -> NormalGrammar -> S.Set String -> IO Int
+checkUndefinedReferences opts grammar allRules = do
     debugSubSection opts "Undefined References"
-    let refs = S.fromList $ concatMap extractRefs groups
-        undefinedRefs = S.toList $ refs `S.difference` allRules
+    let rules = normalRules (getSyntaxRuleGroups grammar)
+        owner = sourceRuleName (getProxyRules (getGrammarInfo grammar)) rules
+        undefinedRefs = M.toList $ M.fromListWith S.union
+            [(ref, S.singleton (owner r)) | SyntaxRule r c <- rules,
+                                            ref <- clauseRefs c, S.notMember ref allRules]
     if null undefinedRefs
         then do
             putStrLn "  No undefined references."
             return 0
         else do
             putStrLn $ "  Found " ++ show (length undefinedRefs) ++ " undefined references:"
-            mapM_ (putStrLn . ("    - " ++)) undefinedRefs
+            mapM_ report undefinedRefs
             return (length undefinedRefs)
   where
-    extractRefs grp = concatMap (extractFromRule . getSClause) (getSRules grp)
-    extractFromRule (STMany _ sc _) = extractFromSimple sc
-    extractFromRule (STOpt sc) = extractFromSimple sc
-    extractFromRule (STAltOfSeq seqs) = concatMap extractFromSeq seqs
-    extractFromSeq (STSeq _ scs) = concatMap extractFromSimple scs
-    extractFromSimple (SSId ruleId) = [ruleId]
-    extractFromSimple (SSLifted ruleId) = [ruleId]
-    extractFromSimple (SSIgnore ruleId) = [ruleId]
+    report (ref, owners) = putStrLn $
+        "    - " ++ ref ++ " (referenced by " ++ intercalate ", " (S.toList owners) ++ ")"
 
 -- | Check for duplicate constructor names
 checkDuplicateConstructors :: DebugOptions -> [SyntaxRuleGroup] -> IO Int
