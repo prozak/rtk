@@ -2,10 +2,15 @@
 
 [![Hackage](https://img.shields.io/hackage/v/rtk.svg)](https://hackage.haskell.org/package/rtk)
 
-RTK is a Haskell parser generator that lets you match and rewrite code in
-the language's own syntax. From one `.pg` grammar it generates an Alex
-lexer, a Happy parser, abstract syntax tree (AST) types and quasiquoters.
-Add `--generate-pp` for a pretty-printer.
+RTK is a Haskell parser generator and metaprogramming toolkit for
+transforming source code. Write patterns and replacements in the language's
+own syntax. For example, you can match Java null checks and swap the operands, or
+[translate unsigned C arithmetic into Rust](test-grammars/bpf-rewrite-test.hs).
+
+From one `.pg` grammar, RTK generates an Alex lexer, a Happy parser,
+abstract syntax tree (AST) types and quasiquoters. The quasiquoters let
+you embed code patterns in Haskell. GHC checks the types of the subtrees
+you reuse in each rewrite. Add `--generate-pp` for a pretty-printer.
 
 ## Rewrite Java in Haskell
 
@@ -17,7 +22,8 @@ conditions in a Java block using Haskell. It needs no JDK.
 | `if` | `name == null` | `null == name` |
 | `while` | `cursor != null` | `null != cursor` |
 
-The rule uses the quasiquoter RTK generates from the
+The `[J.expression| … |]` brackets let you write a Java expression directly
+in a Haskell rule. RTK generates this notation from the
 [Java grammar](test-grammars/java.pg).
 
 ```haskell
@@ -182,6 +188,10 @@ these with a positioned diagnostic.
 ## Example Grammars
 
 - [Java](test-grammars/java.pg) supplies the syntax for the rewrite above.
+- [BPF arithmetic](test-grammars/bpf-rewrite.pg) pairs a small subset of
+  normalized C expressions with their Rust translations. Run
+  `make test-bpf-rewrite` to check all four rewrites and verify that printing
+  and reparsing preserves their syntax trees.
 - [Haskell subset](test-grammars/haskell.pg) shows a smaller grammar.
 - [RTK's own grammar](test-grammars/grammar.pg) defines the `.pg` format.
   RTK parses grammar files with its own generated parser by default.
