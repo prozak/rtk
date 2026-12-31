@@ -98,9 +98,12 @@ module.
 ### Print an AST as source
 
 `rtk --generate-pp Calc.pg gen` also writes `gen/CalcPP.hs`. Its
-`pp<Type>` functions turn ASTs back into source. The printer discards
-ignored comments and whitespace. Grouping can change when the grammar
-drops parentheses, so check that the printed text parses to the same tree.
+`pp<Type>` functions turn ASTs back into source. When a rule such as
+`Expr: Atom = '(' ,Expr ')' | ident ;` discards parentheses, the printer uses the
+rule required at each child to restore them where needed. For example,
+the [C printer](tutorials/c-compiler/c.pg) keeps the grouping in
+`a - (b - c)` and prints `(a - b) - c` as `a - b - c`.
+Ignored comments and original spacing are lost.
 
 Choose `--pp-layout=flat` (the default) for space-separated tokens or
 `--pp-layout=block` to indent statement lists in languages such as C and

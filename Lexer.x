@@ -48,7 +48,7 @@ tokens:-
     -- Frontend.cleanGrammarTokens pass strips delimiters and processes
     -- escapes on the parsed AST, so the cleanup logic exists only once.
     $squote ([^'\\] | \\ .)* $squote   { simple1 StrLit }
-    "[" ([^\]]|"\]")* "]"      { simple1 RegExpLit }
+    "[" ([^\\\]] | \\ .)* "]"          { simple1 RegExpLit }
     "*"                 { simple Star }
     "+"                 { simple Plus }
     $alpha $alphaDigit* { simple1 Id }

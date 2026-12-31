@@ -45,6 +45,17 @@ diff /tmp/out/GrammarQQ.hs    test/golden/grammar/GrammarQQ.hs     # identical
 RTK parses its own grammar with the parser it generated from that grammar and
 reproduces that parser exactly.
 
+`make test-pp` also checks this fixed point through the generated printer.
+It parses every `test-grammars/*.pg` and `tutorials/*/*.pg` with the generated
+lexer and parser, before `cleanGrammarTokens` strips the delimiters from
+token spellings. Each printed file must parse to the same tree and print
+identically a second time. RTK then generates the three files above from
+the printed `grammar.pg` and compares them byte for byte with the snapshot.
+The regenerated `GrammarPP.hs` must also match the printer that produced
+the input.
+Run `make test-pp-flat` or `make test-pp-block` to check one layout. Each
+builds its own modules under `test-out/pp-flat` or `test-out/pp-block`.
+
 ## The equivalence harness (the standing oracle)
 
 Both front ends are exercised on every test run; the harness is what makes the
