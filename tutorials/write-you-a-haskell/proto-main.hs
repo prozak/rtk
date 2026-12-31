@@ -128,8 +128,8 @@ paramId (ParamN x) = x
 paramId other      = error $ "unexpected param: " ++ show other
 
 unProto :: Proto -> [Decl]
-unProto [proto| $d |] = d
-unProto other         = error $ "unexpected start wrapper: " ++ show other
+unProto [proto| $DeclList:ds |] = ds
+unProto other                   = error $ "unexpected start wrapper: " ++ show other
 
 -- Prelude.id: ProtoQQ also exports an 'id' quasi-quoter for the Id type
 parseProgram :: String -> [Decl]
@@ -353,9 +353,9 @@ checkExpr cenv = go
         [expr| let $x1 = $e1 in $e2 |] -> do
             go bound e1
             go (S.insert x1 bound) e2
-        [expr| case $e1 of { $a1 } |] -> do
+        [expr| case $e1 of { $AltList:alts } |] -> do
             go bound e1
-            mapM_ (checkAlt bound) a1
+            mapM_ (checkAlt bound) alts
         [expr| $x1 |]
             | x1 `S.member` bound -> Right ()
             | otherwise -> Left $ "unbound variable: " ++ unId x1
@@ -394,10 +394,10 @@ desugarE e0 = case e0 of
         let e3 = fixWrap x1 (desugarE e1)
             e4 = desugarE e2
         in [expr| let $x1 = $e3 in $e4 |]
-    [expr| case $e1 of { $a1 } |] ->
+    [expr| case $e1 of { $AltList:alts } |] ->
         let e2 = desugarE e1
-            a2 = map desugarAlt a1
-        in [expr| case $e2 of { $a2 } |]
+            alts2 = map desugarAlt alts
+        in [expr| case $e2 of { $AltList:alts2 } |]
     _ -> gmapT (mkT desugarE) e0
   where
     desugarAlt [alt| $q1 -> $e1 |] = let e2 = desugarE e1 in [alt| $q1 -> $e2 |]
@@ -447,10 +447,10 @@ infer cenv env e0 = case e0 of
         tv <- fresh
         s2 <- unify t1 (TArr tv tv)
         return (s2 `composeSubst` s1, applyT s2 tv)
-    [expr| case $e1 of { $a1 } |] -> do
+    [expr| case $e1 of { $AltList:alts } |] -> do
         (s1, t1) <- infer cenv env e1
         tv <- fresh
-        (s, _, tres) <- foldM inferAlt (s1, applyT s1 t1, tv) a1
+        (s, _, tres) <- foldM inferAlt (s1, applyT s1 t1, tv) alts
         return (s, tres)
       where
         inferAlt (s, tscrut, tres) [alt| $q1 -> $e2 |] = do
@@ -588,8 +588,8 @@ eval cenv env e0 = case e0 of
             VClosure x body fenv ->
                 let v = eval cenv (M.insert x v fenv) body in v
             v -> error $ "cannot fix non-function: " ++ show v
-    [expr| case $e1 of { $a1 } |] ->
-        let v = eval cenv env e1 in v `seq` go a1 v
+    [expr| case $e1 of { $AltList:alts } |] ->
+        let v = eval cenv env e1 in v `seq` go alts v
       where
         go [] v = error $ "non-exhaustive patterns in case on: " ++ show v
         go ([alt| $q1 -> $e2 |] : rest) v =
@@ -637,9 +637,9 @@ ppr d e0 = case e0 of
     [expr| \ $p1 -> $e1 |] ->
         paren (d > 0) $ "\\" ++ unwords (map (unId . paramId) p1)
                           ++ " -> " ++ ppr 0 e1
-    [expr| case $e1 of { $a1 } |] ->
+    [expr| case $e1 of { $AltList:alts } |] ->
         paren (d > 0) $ "case " ++ ppr 0 e1 ++ " of { "
-            ++ show (length a1) ++ " alts }"
+            ++ show (length alts) ++ " alts }"
     [expr| let $x1 = $e1 in $e2 |] ->
         paren (d > 0) $ "let " ++ unId x1 ++ " = " ++ ppr 0 e1
                           ++ " in " ++ ppr 0 e2
@@ -677,8 +677,8 @@ emptySession = Session builtinData M.empty M.empty M.empty
 
 execDecl :: Session -> Decl -> Either String (Session, Maybe String)
 execDecl sess d0 = case d0 of
-    [decl| data $c1 $tyVar1 = $cd1 ; |] -> do
-        (denv, cenv) <- processData (sDataEnv sess, sConEnv sess) c1 tyVar1 cd1
+    [decl| data $c1 $TyVarList:vars = $ConDefList:defs ; |] -> do
+        (denv, cenv) <- processData (sDataEnv sess, sConEnv sess) c1 vars defs
         return (sess { sDataEnv = denv, sConEnv = cenv }, Nothing)
     _ -> case desugarDecl d0 of
         [decl| let $x1 = $e1 ; |] -> do
@@ -771,12 +771,12 @@ runTests = do
     putStrLn "== quasi-quotation over the new families =="
     check "case pattern binds the alternative list"
         (case parseExpr "case l of { Nil -> 0 ; Cons y ys -> 1 }" of
-            [expr| case $e1 of { $a1 } |] -> length a1
-            _                             -> 0)
+            [expr| case $e1 of { $AltList:alts } |] -> length alts
+            _                                       -> 0)
         2
     check "alternative and pattern destructuring"
         (case parseExpr "case l of { Cons y ys -> y }" of
-            [expr| case $e1 of { $a1 } |] -> case a1 of
+            [expr| case $e1 of { $AltList:alts } |] -> case alts of
                 [ [alt| $q1 -> $e2 |] ] -> case q1 of
                     PConP c args -> unConId c ++ "/" ++ show (length args)
                     _            -> "?"

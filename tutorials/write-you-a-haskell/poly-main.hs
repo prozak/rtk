@@ -63,8 +63,8 @@ paramId (ParamN x) = x
 paramId other      = error $ "unexpected param: " ++ show other
 
 unPoly :: Poly -> [Decl]
-unPoly [poly| $d |] = d
-unPoly other        = error $ "unexpected start wrapper: " ++ show other
+unPoly [poly| $DeclList:ds |] = ds
+unPoly other                  = error $ "unexpected start wrapper: " ++ show other
 
 -- Prelude.id: PolyQQ also exports an 'id' quasi-quoter for the Id type
 parseProgram :: String -> [Decl]
@@ -464,9 +464,17 @@ runTests = do
             [expr| \ $p1 -> $e1 |] -> map (unId . paramId) p1
             _                      -> [])
         ["x", "y", "z"]
-    check "program metavar binds the declaration list"
-        (length (parseProgram "let a = 1; let b = 2; a + b;"))
-        3
+    let oneDecl [poly| $d |] = Just d
+        oneDecl _            = Nothing
+        program ds = [poly| $DeclList:ds |]
+        first = [decl| let a = 1 ; |]
+        both = [first, [decl| a ; |]]
+    check "$d binds one declaration" (oneDecl (program [first])) (Just first)
+    check "$d rejects an empty program" (oneDecl (program [])) Nothing
+    check "$d rejects two declarations" (oneDecl (program both)) Nothing
+    check "$DeclList:ds binds an empty list" (parseProgram "") []
+    check "$DeclList:ds binds every declaration in order"
+        (parseProgram "let a = 1; a;") both
 
     putStrLn "== desugaring as QQ rewrites =="
     check "multi-parameter lambdas curry"

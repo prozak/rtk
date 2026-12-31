@@ -93,13 +93,17 @@ expressions), with multi-parameter lambdas, `let`/`let rec .. in`, `fix`
 and bare binders - types are inferred, so the grammar has no type
 syntax at all. Grammar notes: top-level `let x = e;` and the expression
 `let x = e in e` share a prefix that LALR resolves by shifting, but only
-because the declaration's parameter list cannot be empty; and lambda
-parameters are a list of a dedicated wrapper type `Param`, because a
-type's anti rule is cached either scalar or list and `Id` must stay
-scalar for `let $x1 = ...` patterns. The only happy conflict is one
+because the declaration's parameter list cannot be empty. Each lambda
+parameter wraps an `Id` in a `Param`. The only Happy conflict is one
 benign shift/reduce inside the generated QQ start-wrapper rule (an empty
 program makes the start symbol nullable); it is unreachable from real
 input.
+
+In a program pattern, `[poly| $d |]` matches exactly one declaration
+and binds it as `d :: Decl`. The pattern `[poly| $DeclList:ds |]` binds
+all declarations as `ds :: [Decl]`, including an empty list. The grammar
+declares `@shortcuts(d)` on `Decl`, while `$DeclList:ds` names the list
+rule explicitly. Both work in either rule order.
 
 `poly-main.hs` implements the tutorial pipeline:
 desugaring as quasi-quote rewrites (currying multi-parameter lambdas,
@@ -127,7 +131,10 @@ the first use of the `+ ~ sep` separated-list form) and
 `case e of { Nil -> 0 ; Cons x xs -> 1 + len xs }`. Capitalized
 constructors get their own token class, and the wrapper-type idiom from
 poly.pg is applied throughout (`TyVar`/`Param` wrap `Id`, `Field` wraps
-`Ty`, `PArg` wraps `Pat`).
+`Ty`, `PArg` wraps `Pat`). In a case expression, `$a1` matches one
+alternative and `$AltList:alts` binds the whole list. The desugaring pass
+uses the list form both to capture the alternatives and to splice the
+rewritten alternatives back into the expression.
 
 `proto-main.hs` runs each declaration through the
 tutorial's passes: data declarations become constructor schemes

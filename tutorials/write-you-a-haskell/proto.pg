@@ -13,11 +13,9 @@ grammar 'Proto';
 #  - constructor atoms in expressions (capitalized: new conid token)
 #  - 'case e of { Pat -> e ; ... }' with nested constructor patterns
 #
-# Wrapper-type idiom (see docs): every type used in both scalar and
-# list positions gets a single-constructor wrapper for the list side -
-# TyVar/Param wrap Id, Field wraps Ty, PArg wraps Pat - because a
-# type's anti rule is cached either scalar or list. List rules precede
-# their element rules so the list registration wins where intended.
+# Use the element rule for one node ($d, $a1, $cd1) and the list rule
+# for the entire sequence ($DeclList:ds, $AltList:alts, $ConDefList:defs).
+# The same distinction applies to TyVar and TyVarList.
 
 Proto = DeclList ;
 
