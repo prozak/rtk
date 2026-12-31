@@ -1,12 +1,16 @@
 Cabal-Version:       2.4
 Name:                rtk
 Version:             0.13
-Synopsis:            Haskell parser generator with quasiquoters and AST rewriting
-Description:         RTK (Rewrite ToolKit) generates an Alex lexer, a Happy parser,
-                     Haskell abstract syntax tree (AST) types and quasiquoters from
-                     one @.pg@ grammar. Use @--generate-pp@ for a pretty-printer.
+Synopsis:            Haskell parser generator for metaprogramming and AST rewriting
+Description:         RTK (Rewrite ToolKit) is a metaprogramming toolkit for
+                     transforming source code. Write patterns and replacements
+                     in the language's own syntax. GHC checks the types of the
+                     subtrees you reuse in each rewrite.
                      .
-                     Match and rewrite AST nodes using the language's own syntax.
+                     From one @.pg@ grammar, RTK generates an Alex lexer, a Happy
+                     parser, Haskell abstract syntax tree (AST) types and
+                     quasiquoters. Use @--generate-pp@ for a pretty-printer.
+                     .
                      The <https://github.com/prozak/rtk/blob/v0.12/test-grammars/java-rewrite-test.hs Java example>
                      rewrites @name == null@ as @null == name@ and handles
                      inequality the same way. The number of comparisons with
@@ -22,7 +26,7 @@ Author:              prozak
 Maintainer:          nickolay.lysenko@gmail.com
 Homepage:            https://github.com/prozak/rtk
 Bug-Reports:         https://github.com/prozak/rtk/issues
-Category:            Language, Development
+Category:            Language, Development, Metaprogramming
 Build-Type:          Simple
 Tested-With:         GHC == 9.4.7 || == 9.6.4 || == 9.14.1
 

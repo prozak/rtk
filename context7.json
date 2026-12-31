@@ -1,5 +1,5 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "RTK — Rewrite ToolKit for Haskell",
-  "description": "Haskell parser generator and source code rewriting toolkit. Generate an Alex lexer, Happy parser, typed AST, quasiquoters and optional pretty-printer from one grammar. Match and rewrite code using the target language's own syntax."
+  "description": "RTK is a Haskell parser generator and metaprogramming toolkit for source code transformation. From one grammar it generates an Alex lexer, a Happy parser, typed ASTs, quasiquoters and an optional pretty-printer. Write patterns and replacements in the language's own syntax. Examples include rewriting Java null checks and translating unsigned C arithmetic into Rust."
 }
