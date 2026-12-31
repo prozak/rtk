@@ -61,7 +61,7 @@ RTK generated from its own grammar description:
    reproduces `test/golden/grammar/` byte-for-byte
 
 See `BOOTSTRAP.md` for the fixed point and the remaining documented
-divergences (parse-error wording, nested comments, adjacent `"""` blocks).
+divergences (parse-error wording and nested comments).
 
 ## Typical Workflow
 

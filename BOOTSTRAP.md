@@ -167,6 +167,12 @@ the encoding back into a positioned diagnostic. Generated quasi-quoters and
 standalone drivers re-render the encoding human-readably (`line L, column C:
 …`) for their `fail`/console paths.
 
+## Imports
+
+Both front ends accept one triple-quoted block after `imports`. Put all
+Haskell imports in that block, as in [grammar.pg](test-grammars/grammar.pg).
+An adjacent second block is a syntax error at its opening delimiter.
+
 ## Known divergences (accepted and documented)
 
 The historic divergences 4 and 5 (empty alternatives, redundant-paren
@@ -184,12 +190,8 @@ exactly like grammar.pg's `Clause5 = '(' ,Clause ')'` does — and haskell.pg's
    `/* /* */ */` comments (the reference lexer can; GitHub issue #25). No
    corpus grammar nests comments — and per the authority inversion, the spec
    (grammar.pg) does not define nested comments today.
-3. **Adjacent `"""…"""` blocks.** The reference path concatenates adjacent
-   triple-quoted blocks (`catBigstrs`); grammar.pg accepts a single block
-   after `imports`. Only `grammar.pg` uses `imports`, with one block, so this
-   is theoretical today.
 
-None of these affect generated artifacts for any corpus grammar — the
+Neither affects generated artifacts for any corpus grammar — the
 equivalence harness proves it on every run.
 
 ## History: the path that got here

@@ -3,7 +3,6 @@ import Parser (parse)
 import Syntax
 import Frontend (cleanGrammarTokens, parseWithGenerated, scanTokensGenerated)
 import Diagnostics (Diagnostic (..), renderDiagnostic)
-import TokenProcessing
 import StringLiterals
 import Normalize
 import GenY
@@ -69,12 +68,8 @@ main = do
                 return (g, [maybeT])
             else do
                 -- Stage 1: Lexical Analysis
-                (eRawTokens, maybeT1) <- runStage opts "Lexical Analysis" $ scanTokens content
-                rawTokens <- orDie opts eRawTokens
-
-                -- Stage 1.5: Token Post-Processing
-                -- Process escape sequences and concatenate multi-line strings
-                (tokens, maybeT1_5) <- runStage opts "Token Post-Processing" $ processTokens rawTokens
+                (eTokens, maybeT1) <- runStage opts "Lexical Analysis" $ scanTokens content
+                tokens <- orDie opts eTokens
 
                 when (debugTokens opts) $
                     D.printTokens opts tokens
@@ -89,7 +84,7 @@ main = do
                 -- parseWithGenerated)
                 (eGrammar, maybeT2) <- runStage opts "Parsing" $ fmap cleanGrammarTokens (parse tokens)
                 g <- orDie opts eGrammar
-                return (g, [maybeT1, maybeT1_5, maybeT2])
+                return (g, [maybeT1, maybeT2])
 
     when (debugParse opts) $
         D.printParsedGrammar opts grammar

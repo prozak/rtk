@@ -6,13 +6,11 @@ module TokenProcessing
 
 import Lexer (Token(..), PosToken(..))
 
--- | Process tokens after lexical analysis: concatenate adjacent multi-line
--- string blocks. Escape handling no longer happens here: both lexers keep
--- the raw token text, and the single 'unBackQuote' pass runs on the parsed
--- AST (see @Frontend.cleanGrammarTokens@) so the cleanup logic is shared by
--- both front ends.
+-- | Retained for callers of the original token pipeline. Both parsers
+-- consume raw tokens, including a separate token for each imports block.
+-- 'Frontend.cleanGrammarTokens' handles escapes after parsing.
 processTokens :: [PosToken] -> [PosToken]
-processTokens = catBigstrs
+processTokens = id
 
 -- | Handle backslash escape sequences
 -- Preserves \\n, \\t, \\r, \\f, \\v as-is (for grammar rules); this must stay
@@ -30,7 +28,8 @@ unBackQuote ('\\':c:xs) = c : unBackQuote xs
 unBackQuote (c:xs) = c : unBackQuote xs
 unBackQuote [] = []
 
--- | Concatenate adjacent BigStr tokens with newlines.
+-- | Explicitly concatenate adjacent BigStr tokens with newlines. RTK's
+-- grammar permits one imports block, so neither front end calls this.
 -- This handles multi-line triple-quoted strings. Tokens carry the raw text
 -- (including the @"""@ delimiters), so the merge drops the closing delimiter
 -- of the first block and the opening delimiter of the second; the merged
