@@ -77,14 +77,38 @@ curl -u <hackage-user> -X PUT --data-binary @rtk-<V>-docs.tar.gz \
 
 ## 5. Verify and close out
 
-- `cabal update && cabal install rtk-<V>` from a NEUTRAL directory (inside
-  the repo, the local package shadows Hackage). The index can lag the publish
-  by a few minutes — rerun `cabal update` if the version is missing.
-- Smoke test the installed binary; the strongest check is the self-hosting
-  fixed point: `rtk test-grammars/grammar.pg out/` (tag-era copy) must
-  reproduce `test/golden/grammar/` byte-for-byte.
-- Post-release PR: bump `rtk.cabal` to the next dev version, reopen
-  `[Unreleased]` in CHANGELOG.md, update CLAUDE.md's version line.
+Set `V` to the published version without the leading `v`. Install from
+outside the repository so the local package cannot shadow Hackage. The
+index can lag publication by a few minutes. Run `cabal update` again if
+the version is missing.
+
+```bash
+release_dir=$(mktemp -d)
+mkdir "$release_dir/bin"
+(
+  cd "$release_dir" &&
+  cabal update &&
+  cabal install "rtk-$V" --installdir="$release_dir/bin"
+)
+```
+
+From the repository root, run the [offline bootstrap check](../test-installed-bootstrap.sh).
+Pass the installed executable and a clean checkout of the matching release
+tag. Use `.` for the second argument if this checkout is already at that tag.
+
+```bash
+./test-installed-bootstrap.sh "$release_dir/bin/rtk" /path/to/release-checkout
+```
+
+The check runs the supplied executable in a fresh temporary directory on
+the tag's `test-grammars/grammar.pg`. It compares `GrammarLexer.x`,
+`GrammarParser.y` and `GrammarQQ.hs` against `test/golden/grammar/` in
+that order. It exits nonzero on the first missing or different file.
+It leaves the checkout untouched and needs no credentials.
+
+After verification, open a PR to bump `rtk.cabal` to the next development
+version, reopen `[Unreleased]` in CHANGELOG.md and update the version in
+CLAUDE.md.
 
 ## Caveats that actually happened
 
