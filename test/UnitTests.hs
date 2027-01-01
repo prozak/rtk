@@ -24,7 +24,7 @@ import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
 
 import Diagnostics (Diagnostic (..), SourcePos (..), renderDiagnostic)
-import Frontend (grammarImports, grammarRules, ruleClause, ruleName, rulePos, ruleTypeName)
+import Frontend (clausePos, grammarImports, grammarRules, ruleClause, ruleFunc, ruleName, rulePos, ruleTypeName)
 import GenPP (PPLayout(..), genPP)
 import GenX (isAlexEscape)
 import Grammar (isClauseSeqLifted)
@@ -1104,7 +1104,21 @@ testGrammarLineEndings = TestList
 -- rewrites (task 8d in docs/qq-grammar-rewrites-plan.md).
 grammarQQTests :: Test
 grammarQQTests = TestList
-    [ TestLabel "an expression quote builds a clause and splices $vars" $ TestCase $ do
+    [ TestLabel "rule accessors bind all four headers through options" $ TestCase $ do
+        let src = unlines [ "grammar 'Headers';", "A = X;", "T: B = Y;"
+                          , "@shortcuts(c)", "T.make: C = Z;", ".read: d = W;" ]
+            project r = (ruleName r, ruleTypeName r, ruleFunc r, ruleClause r)
+        g <- either (assertFailure . show) pure (parseGrammarSourceGenerated src)
+        let rs = grammarRules g
+        assertEqual "distinct header fields and original bodies"
+            [ ("A", Nothing, Nothing, gpRef "X")
+            , ("B", Just "T", Nothing, gpRef "Y")
+            , ("C", Just "T", Just "make", gpRef "Z")
+            , ("d", Nothing, Just "read", gpRef "W") ] (map project rs)
+        assertEqual "positions of the parsed bodies"
+            (map Just [SourcePos 2 5, SourcePos 3 8, SourcePos 5 13, SourcePos 6 12])
+            (map (clausePos . ruleClause) rs)
+    , TestLabel "an expression quote builds a clause and splices $vars" $ TestCase $ do
         -- $cl resolves via grammar.pg's @shortcuts(cl) to a Clause
         -- metavariable; in expression context the Anti_Clause splice inserts
         -- the local 'cl' into the quoted star repetition
