@@ -522,6 +522,7 @@ tests =
     , ("(range 0 10)", Just "(0 1 2 3 4 5 6 7 8 9)")
     , ("(map fib (range 0 10))", Just "(1 1 2 3 5 8 13 21 34 55)")
     -- quote and data
+    , ("(quote (+ <= null? - set! or-tmp x2))", Just "(+ <= null? - set! or-tmp x2)")
     , ("(quote (1 2 three))", Just "(1 2 three)")
     , ("(car (quote (a b c)))", Just "a")
     , ("(cdr (quote (a b c)))", Just "(b c)")

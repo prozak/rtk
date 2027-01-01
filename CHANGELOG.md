@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- RTK escapes literal `+`, `<` and `?` inside Alex character classes.
+  The Scheme reader now uses them directly in its symbol rule (#175).
 - The handwritten grammar parser now rejects a second triple-quoted block
   after `imports`, matching the default parser. Put multiple imports inside
   one block. Library users who need the old join can call `catBigstrs`
