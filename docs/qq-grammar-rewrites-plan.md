@@ -296,6 +296,12 @@ byte-identical and the bootstrap fixed point checked per commit):
   use the explicit `$Clause:_delim` form (shortcut metavariables cannot
   start with `_`, and `-Wunused-matches` applies to QQ binders).
 
+After [#167](https://github.com/prozak/rtk/pull/167), scalar `Name` splices
+can coexist with list splices. `Frontend.ruleParts` matches the four rule
+headers with `[rule| … |]`. In `Normalize`, `[option| @shortcuts($IdList:ids) |]`
+binds a list of names while `[clause| ,$Name:n |]` binds a single lifted
+reference. Label checks keep the parsed name and its diagnostic position.
+
 Declined, per the honesty clause (the constructor spelling reads better
 or QQ cannot express the step):
 
@@ -306,11 +312,6 @@ or QQ cannot express the step):
 - Wildcard shape tests (`isStarPlus`, `eligibleClause`, `GP.Lifted{}`
   arms) and `clauseNullable`'s table: `GP.Star{}`-style wildcards already
   read best; QQ arms would only add unused metavariables.
-- Anything binding a scalar `Name` (`allIdRefs`, `ctorLabels`,
-  `checkSimple`'s lifted-ref arm). At the time of 8d, registering
-  `IdList` first prevented scalar `Name` splices. The fix for
-  [#162](https://github.com/prozak/rtk/issues/162) now lets `$Name:n`
-  and `$IdList:ns` coexist.
 - The doc's original `removeOpts` sketch (`[cl| $c ? |] → [cl| ( | $c ) |]`):
   the pre-pass no longer exists and the generated AST cannot represent
   the empty alternative; the MATCH side lives on in `checkSoleElement`'s

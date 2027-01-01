@@ -6,7 +6,7 @@ module Normalize(normalizeTopLevelClauses, fillConstructorNames)
     where
 
 import qualified GrammarParser as GP
-import GrammarQQ (clause)
+import GrammarQQ (clause, option)
 
 import Syntax
 import Diagnostics (Diagnostic(..), SourcePos, showSourcePos)
@@ -231,18 +231,16 @@ extractSClause cl = do
   return $ ruleName0
 
 processRuleOptions :: GP.Rule -> Normalization ()
-processRuleOptions r = do
-  let dtName = fromMaybe (ruleName r) (ruleTypeName r)
-  mapM_ (\ opt -> case opt of
-                    GP.Shortcuts _ ids -> mapM_ (\ shortcut -> do
-                                               addShortcut (nameText shortcut) dtName
-                                               return ()) ids
-                    GP.Symmacro _ -> return ()  -- Handle symmacro option
-                    GP.Anti_Option v -> qqOption v
-                    GP.Anti__List_Option v -> qqOption v
-                    ) (ruleOptions r)
-  where qqOption v = error $ "Normalize: quasi-quotation-only Option"
-                             ++ " cannot come from a grammar file: $" ++ v
+processRuleOptions r = mapM_ handleOption (ruleOptions r)
+  where
+    dtName = fromMaybe (ruleName r) (ruleTypeName r)
+    handleOption [option| @shortcuts($IdList:ids) |] =
+      mapM_ (\n -> addShortcut (nameText n) dtName) ids
+    handleOption GP.Symmacro{}            = return ()
+    handleOption (GP.Anti_Option v)       = qqOption v
+    handleOption (GP.Anti__List_Option v) = qqOption v
+    qqOption v = error $ "Normalize: quasi-quotation-only Option"
+                          ++ " cannot come from a grammar file: $" ++ v
 
 isSymmacroOption :: GP.Option -> Bool
 isSymmacroOption GP.Symmacro{} = True
@@ -261,7 +259,7 @@ isSymmacroOption _             = False
 -- generated AST cannot represent empty sequences (the old removeOpts
 -- pre-pass rewrote them on the retired IClause representation).
 --
--- Repetition and option shapes are matched with rtk's own quasi-quoter
+-- Clause shapes are matched with rtk's own quasi-quoter
 -- ([clause| $cl1 * ~ $cl2 |] is the shape in grammar syntax; see Frontend's
 -- module notes for the metavariable convention). The constructor spelling
 -- stays where it reads better, such as wildcard tests like GP.Lifted{}.
@@ -278,7 +276,7 @@ checkClause c = case altElems c of
 -- (STMany / the desugared option), everything else is a one-alternative
 -- alternation.
 checkSingleAlt :: GP.Clause -> Normalization SyntaxTopClause
-checkSingleAlt (GP.Labeled _ n body) = do
+checkSingleAlt [clause| $Name:n : $Clause:body |] = do
   s <- checkNamedSeq n body
   return $ STAltOfSeq [s]
 checkSingleAlt alt = case seqElems alt of
@@ -296,7 +294,7 @@ checkSoleElement c = case c of
   [clause| $cl1 ?        |] -> desugarOpt cl1
   GP.Lifted{}         -> checkLiftedAlone c
   GP.Ignored{}        -> checkIgnoredAlone c
-  GP.Ref _ n          -> return $ STAltOfSeq [STSeq "" [SSId (nameText n)]]
+  [clause| $Name:n |] -> return $ STAltOfSeq [STSeq "" [SSId (nameText n)]]
   -- group spines reach here only through extractClause; checkClause
   -- re-flattens them
   GP.Alt{}            -> checkClause c
@@ -345,7 +343,7 @@ isStarPlus _              = False
 
 -- One alternative of a multi-alternative rule.
 checkAltSeq :: GP.Clause -> Normalization STSeq
-checkAltSeq (GP.Labeled _ n body) = checkNamedSeq n body
+checkAltSeq [clause| $Name:n : $Clause:body |] = checkNamedSeq n body
 checkAltSeq alt = checkSeqOf (seqElems alt)
 
 checkSeqOf :: [GP.Clause] -> Normalization STSeq
@@ -390,9 +388,9 @@ checkLiftedInSeq orig cs =
         firstLiftedPos os = listToMaybe [ p | o@GP.Lifted{} <- os, Just p <- [clausePos o] ]
 
 checkSimple :: GP.Clause -> Normalization SyntaxSimpleClause
-checkSimple (GP.Ref _ n) = return $ SSId (nameText n)
-checkSimple (GP.Lifted _ (GP.Ref _ n)) = return $ SSLifted (nameText n)
-checkSimple c@(GP.Ignored _ body) = do
+checkSimple [clause| $Name:n |] = return $ SSId (nameText n)
+checkSimple [clause| ,$Name:n |] = return $ SSLifted (nameText n)
+checkSimple c@[clause| !$Clause:body |] = do
   newC1 <- checkSimple body
   case newC1 of
     SSId idName -> return $ SSIgnore idName
@@ -497,8 +495,8 @@ checkCtorLabels = foldM_ checkRule M.empty
       foldM (checkName r) seen (ctorLabels (ruleClause r))
     ctorLabels :: GP.Clause -> [GP.Name]
     ctorLabels = everything (++) ([] `mkQ` label)
-      where label (GP.Labeled _ n _) = [n]
-            label _                  = []
+      where label [clause| $Name:n : $Clause:_body |] = [n]
+            label _ = []
     checkName r seen nm
       | isLexicalRule (ruleName r) =
           labelError nm $ "a constructor name ('" ++ n ++ ":') cannot appear in a lexical rule:"
@@ -529,8 +527,8 @@ checkCtorLabels = foldM_ checkRule M.empty
 -- Every bare-name reference inside a clause.
 allIdRefs :: GP.Clause -> [ID]
 allIdRefs = everything (++) ([] `mkQ` idRef)
-  where idRef (GP.Ref _ n) = [nameText n]
-        idRef _            = []
+  where idRef [clause| $Name:n |] = [nameText n]
+        idRef _ = []
 
 -- A declared type may exist only through rule annotations ("T : Rule = ..."),
 -- with no rule named T - a "pure type group". A reference to such a bare type
@@ -616,8 +614,9 @@ synthesizeTypeCovers rules
         [clause| $cl1 +                  |] -> elemType cl1
         [clause| $cl1 + ~ $Clause:_delim |] -> elemType cl1
         _                                   -> Nothing
-      where elemType (GP.Ref _ n) = Just (M.findWithDefault (nameText n) (nameText n) typeOfName)
-            elemType _            = Nothing
+      where elemType [clause| $Name:n |] = Just (M.findWithDefault key key typeOfName)
+              where key = nameText n
+            elemType _ = Nothing
 
 -- Decide, for every data type, which of its rules receive the $Type:var
 -- splice alternative ("attach points"). A type declared by a single rule

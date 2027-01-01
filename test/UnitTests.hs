@@ -419,6 +419,7 @@ normalizationTests = TestList
     , TestLabel "a precedence chain gets one splice alternative, at its bottom" testChainAttachment
     , TestLabel "splice attachment falls back to eligible rules when nothing covers" testAttachFallbackNoCover
     , TestLabel "shortcuts are recorded against the rule's type" testShortcuts
+    , TestLabel "name and shortcut list splices in one rule" testNormalizedNames
     , TestLabel "optional clauses desugar to an empty alternative" testOptionalDesugars
     , TestLabel "lexical rule type and conversion defaults" testLexicalRuleDefaults
     , TestLabel "start group wraps every public type in dummy tokens" testStartGroup
@@ -686,6 +687,25 @@ testShortcuts = TestCase $ do
                 ]
     assertEqual "shortcuts map to the rule's type"
         [("e", "Expr"), ("ex", "Expr")] (sort $ getShortcuts g)
+
+testNormalizedNames :: Test
+testNormalizedNames = TestCase $ do
+    let g = normalizeNoFill $ unlines
+                [ "grammar 'Names';"
+                , "Top = Expr ;"
+                , "@shortcuts(e, ex)"
+                , "Expr: Atom = Leaf: ident | !lp ,Atom !rp ;"
+                , "ident = [a-z]+ ;"
+                , "lp = '(' ;"
+                , "rp = ')' ;"
+                ]
+        alts = [ alt | SyntaxRule "Atom" (STAltOfSeq xs) <- allRules g, alt <- xs ]
+    assertEqual "both names refer to the shared type"
+        [("e", "Expr"), ("ex", "Expr")] (sort (getShortcuts g))
+    assertBool "the label and reference stay distinct" $
+        STSeq "Leaf" [SSId "ident"] `elem` alts
+    assertBool "the lifted rule keeps its ignored delimiters" $
+        STSeq "" [SSIgnore "lp", SSLifted "Atom", SSIgnore "rp"] `elem` alts
 
 testOptionalDesugars :: Test
 testOptionalDesugars = TestCase $ do
