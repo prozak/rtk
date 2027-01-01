@@ -82,8 +82,8 @@ Expr = num
      | '(' Expr* ')' ;
 
 str = [\"] ([^\\x22\\x5C\\x0A\\x0D] | [\\x5C] .)* [\"] ;
-sym = ([a-zA-Z_*/>=!] | '+' | '-' | '<' | '?')
-      ([a-zA-Z0-9_*/>=!] | '+' | '-' | '<' | '?')* ;
+sym = ([a-zA-Z_+*/<>=!?] | '-')
+      ([a-zA-Z0-9_+*/<>=!?] | '-')* ;
 Double:  flt = ('-')? [0-9]+ '.' [0-9]+ ;
 Integer: num = ('-')? [0-9]+ ;
 Ignore: ws = [ \t\n\r]+ ;
@@ -107,9 +107,9 @@ Points worth noticing:
   lexes `-` as a symbol. lis.py gets the same effect from `int(token)`
   failing on `-`. (On a length tie, the rule declared later in the `.pg`
   wins; `num` is declared after `sym` for exactly this reason.)
-- **`sym` mixes a character class with string literals**: `+`, `-`, `<`
-  and `?` are operators inside Alex character sets, so the rule matches
-  them as quoted alternates instead of class members.
+- **Operator symbols.** RTK escapes `+`, `<` and `?` for Alex inside
+  character classes. The reader recognizes `+`, `<=` and `null?` as single
+  symbols. We write `'-'` separately because `-` marks ranges like `a-z`.
 - `@shortcuts` is explained in §5.
 
 From this file `rtk` generates `SchemeLexer.x` (Alex), `SchemeParser.y`
@@ -345,7 +345,7 @@ encoded in the error string (and carried on every AST node — see
 
 `./lis --test` runs the `lis.py`/`lispytest.py` cases (adapted
 where Python truthiness leaks into the originals) plus the derived-form
-tests. The full suite — 47 cases — passes; highlights:
+tests. The suite includes these examples.
 
 ```
 ok   ((lambda (x) (+ x x)) 5)  => 10

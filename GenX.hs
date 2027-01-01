@@ -175,13 +175,13 @@ backquoteStr s = concat (map (\chr -> if (case chr of
 -- (TokenProcessing.unBackQuote) keeps the \n \t \r \f \v escape pairs
 -- intact in regex content, so a backslash heading one of those pairs
 -- stands for the control character and passes through for Alex to read
--- the same way.
+-- the same way. Keep '-' for ranges and a leading '^' for negation.
 backquoteStrInBrackets :: String -> String
 backquoteStrInBrackets ('\\' : c : rest)
     | isAlexEscape ['\\', c] = '\\' : c : backquoteStrInBrackets rest
 backquoteStrInBrackets (chr : rest) = escaped ++ backquoteStrInBrackets rest
-    where escaped | chr `elem` "[]() */{}$\"\\" = ['\\', chr]
-                  | otherwise                   = [chr]
+    where escaped | chr `elem` "[]() */{}$\"\\+<?" = ['\\', chr]
+                  | otherwise                      = [chr]
 backquoteStrInBrackets [] = []
 
 -- Report a lexical-rule generation error, naming the rule for context.

@@ -1,0 +1,5 @@
+grammar 'Operators';
+
+# Alex requires these literal class members to be escaped.
+Start = op ;
+op = [+<?] ;
