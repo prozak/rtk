@@ -1,5 +1,5 @@
 {-# LANGUAGE QuasiQuotes #-}
-module GenX (genX, isAlexEscape)
+module GenX (genX, genXWithFilter, isAlexEscape)
     where
 
 import qualified GrammarParser as GP
@@ -57,7 +57,10 @@ genMacroText sMacroIds macroIds tokens = do
           return $ Just $ (text "$" <> text name) <+> text "=" <+> d
 
 genX :: NormalGrammar -> Either Diagnostic String
-genX (NormalGrammar { getNGrammarName = name, getLexicalRules = tokens, getNImports = imports}) = do
+genX = genXWithFilter NoFilter
+
+genXWithFilter :: TokenFilter -> NormalGrammar -> Either Diagnostic String
+genXWithFilter tokenMode (NormalGrammar { getNGrammarName = name, getLexicalRules = tokens, getNImports = imports}) = do
     tokensText <- genTokens symMacroIds $ removeSymmacros tokens
     macroText <- genMacroText symMacroIds macroIds tokens
     return $ render $ vcat [
@@ -72,10 +75,13 @@ genX (NormalGrammar { getNGrammarName = name, getLexicalRules = tokens, getNImpo
     where macroIds = getMacroIds tokens
           symMacroIds = getSymMacroIds tokens
           adt = genTokenADT $ removeSymmacros tokens
+          -- Filtered quotes use Alex's own tab stops and character offsets
+          -- to restore source positions after expanding short splices.
+          extraExports = if tokenMode == NoFilter then "" else ", alexMove"
           header = vcat [text (provenanceBanner name),
                          text "{",
                          text "{-# LANGUAGE StandaloneDeriving, DeriveDataTypeable #-}",
-                         ((text "module" <+> text name) <> text "Lexer(scanTokens, alexScanTokens, Token(..), PosToken(..), AlexPosn(..))"), text "where",
+                         ((text "module" <+> text name) <> text "Lexer(scanTokens, alexScanTokens, Token(..), PosToken(..), AlexPosn(..)" <> text extraExports <> text ")"), text "where",
                          text "import Data.Data (Data)",
                          text imports, text " }",
                          text "%wrapper \"monad\""]

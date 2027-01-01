@@ -1,5 +1,5 @@
 {-# LANGUAGE QuasiQuotes #-}
-module GenY (genY)
+module GenY (genY, genYWithFilter)
     where
 
 import Syntax
@@ -8,16 +8,21 @@ import Text.PrettyPrint hiding ((<>))
 import qualified Data.List as List
 import qualified Data.Set as Set
 import GenAST
+import GenFilter (genFilter)
 import Grammar
 import StrQuote
 
 genY :: NormalGrammar -> Either Diagnostic String
-genY g@(NormalGrammar name srules lex_rules _ _ _ _) = do
+genY = genYWithFilter NoFilter
+
+genYWithFilter :: TokenFilter -> NormalGrammar -> Either Diagnostic String
+genYWithFilter tokenMode g@(NormalGrammar name srules lex_rules _ _ _ _) = do
     ast <- genAST g
+    (extraImport, filterDef) <- genFilter tokenMode lex_rules
     return $ render $ vcat [
-                   text header,
+                   text (header extraImport),
                    nl,
-                   text "%name parse" <> text name,
+                   text "%name" <+> text parserName,
                    text "%tokentype { L.PosToken }",
                    text "%monad { Either String }",
                    text "%error { parseError }",
@@ -30,7 +35,7 @@ genY g@(NormalGrammar name srules lex_rules _ _ _ _) = do
                    nl,
                    rulesDoc,
                    nl,
-                   text (footer ast)
+                   text (footer filterDef ast)
                   ]
     where normal_rules = normalRules srules
           listRuleSet = makeListRuleSet normal_rules
@@ -51,13 +56,22 @@ genY g@(NormalGrammar name srules lex_rules _ _ _ _) = do
           lexDoc = vcat (combineAlt (text "rtk__eof") (text "L.PosToken _ L.EndOfFile")
                          : map genToken (removeSymmacros lex_rules))
           nl = text ""
-          header = provenanceBanner name ++ "\n\
+          parserName = if tokenMode == NoFilter then "parse" ++ name else "rtkParseRaw"
+          -- Quoters wrap the filtered body in start tokens. The normal
+          -- parser takes exactly the same path with no wrapper.
+          entry "" = ""
+          entry def = unlines
+              [ "parse" ++ name ++ " = rtkParseWith id"
+              , "rtkParseWith wrap ts = rtkFilterTokens ts >>= rtkParseRaw . wrap"
+              , "rtkFilterTokens :: [L.PosToken] -> Either String [L.PosToken]"
+              , def ]
+          header extraImport = provenanceBanner name ++ "\n\
                    \{\n\
                    \{-# LANGUAGE DeriveDataTypeable #-}\n\
                    \module " ++ name ++ "Parser where\n\
                    \import qualified Data.Generics as Gen\n\
-                   \import qualified " ++ name ++  "Lexer as L (Token(..), PosToken(..), AlexPosn(..), alexScanTokens)\n\
-                   \}"
+                   \import qualified " ++ name ++  "Lexer as L (Token(..), PosToken(..), AlexPosn(..), alexScanTokens)\n"
+                   ++ extraImport ++ "}"
           -- The position is encoded as "LINE:COL:message" so callers can
           -- split it back out into a structured position - the same encoding
           -- the generated lexer's rtkError uses
@@ -73,7 +87,7 @@ genY g@(NormalGrammar name srules lex_rules _ _ _ _) = do
           tkValDefs = render $ vcat (text "-- Recover a token's payload from the whole positioned token: %token"
                                      : text "-- bindings keep the L.PosToken so semantic actions can read its position"
                                      : map genTkVal (removeSymmacros lex_rules))
-          footer ast = "{\n" ++ parseErrorDefs ++ "\n" ++ showTokenDefs ++ "\n\n" ++ posDefs
+          footer def ast = "{\n" ++ entry def ++ parseErrorDefs ++ "\n" ++ showTokenDefs ++ "\n\n" ++ posDefs
                        ++ "\n" ++ tkValDefs ++ "\n\n" ++ ast ++ "\n}"
 
 type ListRuleSet = Set.Set ID

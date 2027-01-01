@@ -1,0 +1,12 @@
+grammar 'Trees';
+
+# The same explicit grammar works with and without a filter.
+@shortcuts(t)
+Tree = Leaf: ident
+     | Block: 'do' '{' Items '}'
+     | Scope: 'where' '{' Items '}' ;
+
+Items = Tree+ ~ ';' ;
+ident = [a-z]+ ;
+Ignore: ws = [ \t\n\r]+ ;
+Ignore: comment = '#' .* ;

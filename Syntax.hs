@@ -23,6 +23,11 @@ type ConstructorName = String
 
 type ID = String
 
+-- | Opt-in processing of a generated language's positioned tokens, shared
+-- by the parser and the quasiquoters. Grammar source parsing is unaffected.
+data TokenFilter = NoFilter | FilterModule String | LayoutKeywords [String]
+    deriving (Eq, Show)
+
 -- | The first line of every generated artifact (lexer spec, parser spec,
 -- quasi-quoter module). The banner names the grammar, not the grammar file:
 -- a file path would make the generated output - and with it every golden

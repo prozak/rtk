@@ -174,14 +174,15 @@ main = do
 
     -- Stage 6: Code Generation
     let grammar_name = getNGrammarName grammar2
+        tokenMode = tokenFilter opts
 
-    (eY, maybeT6) <- runStage opts "Parser (Y) Generation" $ genY grammar2
+    (eY, maybeT6) <- runStage opts "Parser (Y) Generation" $ genYWithFilter tokenMode grammar2
     y_content <- orDie opts eY
 
-    (eX, maybeT7) <- runStage opts "Lexer (X) Generation" $ genX grammar2
+    (eX, maybeT7) <- runStage opts "Lexer (X) Generation" $ genXWithFilter tokenMode grammar2
     x_content <- orDie opts eX
 
-    (eQ, maybeT8) <- runStage opts "QuasiQuoter (Q) Generation" $ genQ grammar2
+    (eQ, maybeT8) <- runStage opts "QuasiQuoter (Q) Generation" $ genQWithFilter tokenMode grammar2
     q_content <- orDie opts eQ
 
     -- Optional fifth generator (task 9): the pretty-printer. Generated only
@@ -192,7 +193,7 @@ main = do
     (mPpContent, maybeT9) <-
         if ppRequested
             then do
-                (ePp, t) <- runStage opts "PrettyPrinter (PP) Generation" $ genPP ppLayout grammar2
+                (ePp, t) <- runStage opts "PrettyPrinter (PP) Generation" $ genPPWithFilter tokenMode ppLayout grammar2
                 pp <- orDie opts ePp
                 return (Just pp, t)
             else return (Nothing, Nothing)

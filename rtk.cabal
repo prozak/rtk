@@ -110,11 +110,13 @@ Library
                      GenX,
                      GenY,
                      Normalize,
+                     RTKLayout,
                      StrQuote,
                      StringLiterals,
                      DebugOptions,
                      Debug,
                      Frontend
+  Other-Modules:     GenFilter
   Build-Depends:
                      generated-frontend,
                      base                 >= 4.17 && < 4.23,

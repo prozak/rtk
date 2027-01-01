@@ -22,6 +22,7 @@ help:
 	@echo "Use 'clean' target to clean binaries"
 	@echo "Use 'test' target to run the cabal test suites (unit + golden)"
 	@echo "Use 'test-grammar-rewrite' to watch RTK repair its own grammar"
+	@echo "Use 'test-layout' to check offside parsing and custom token filters"
 	@echo "Use 'accept-golden' target to refresh golden snapshots after generator changes"
 	@echo "Use 'test-lex-java' target to check exact Java token streams against goldens"
 	@echo "Use 'accept-lex-java' target to refresh the Java token goldens after a lexer change"
@@ -267,6 +268,10 @@ test-java-qq: build test-out/JavaLexer.hs test-out/JavaParser.hs test-out/JavaQQ
 	$(CP) test-grammars/java-qq-test.hs test-out
 	cabal exec -- ghc --make -itest-out test-out/java-qq-test.hs -o test-out/java-qq-test
 	test-out/java-qq-test
+
+.PHONY: test-layout
+test-layout: build | test-out
+	bash test/layout/run.sh
 
 # Exercise both layouts in isolation. Their generated modules have the same
 # names, so each needs its own Haskell sources and object directory.

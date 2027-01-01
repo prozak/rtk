@@ -3,9 +3,8 @@
 
 -- "Write You a Haskell" on RTK, chapters 8-12 (ProtoHaskell-lite):
 -- Poly extended with algebraic data types, case expressions with nested
--- patterns, and a renamer. Frontend generated from proto.pg; blocks use
--- explicit { ; } delimiters (layout-sensitive lexing for RTK is tracked
--- in github issue #95).
+-- patterns, and a renamer. The tutorial builds proto.pg with explicit
+-- delimiters. The root test-layout target also exercises --layout=of.
 --
 -- Pipeline per declaration, mirroring the tutorial's compiler passes:
 --

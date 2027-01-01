@@ -1,8 +1,9 @@
 {-# LANGUAGE QuasiQuotes #-}
-module GenQ (genQ)
+module GenQ (genQ, genQWithFilter)
     where
 
 import Syntax
+import Grammar (tokenName)
 import Diagnostics (Diagnostic)
 import qualified Data.Char as C
 import qualified Data.Map as M
@@ -21,7 +22,10 @@ sortNameToHaskellName s = s
 -- genQ has no user-reachable error paths today (its remaining guards are
 -- internal invariants); the Either signature keeps it uniform with genX/genY.
 genQ :: NormalGrammar -> Either Diagnostic String
-genQ (NormalGrammar name rules _ antiRules shortcuts _ info) = Right [str|?banner
+genQ = genQWithFilter NoFilter
+
+genQWithFilter :: TokenFilter -> NormalGrammar -> Either Diagnostic String
+genQWithFilter mode (NormalGrammar name rules _ antiRules shortcuts _ info) = Right [str|?banner
 {-# LANGUAGE TemplateHaskell #-}
 module ?name~QQ
 where
@@ -34,7 +38,7 @@ import qualified Data.Generics as Generics
 import qualified Data.Data as Data
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Quote
-import ?name~Lexer
+?lexerImport
 import ?name~Parser
 
 qqShortcuts :: M.Map String String
@@ -76,7 +80,7 @@ replaceAllPatterns (c : rest) = (c :) <$> replaceAllPatterns rest
 -- The generated lexer and parser encode error positions as "LINE:COL:message"
 -- so structured-diagnostic callers can split them; render them back
 -- human-readably for quasi-quote compile errors. Positions refer to the quote
--- body (padded with a start token in front).
+-- body?positionNote~.
 rtkRenderError :: String -> String
 rtkRenderError err =
     case span (/= ':') err of
@@ -97,7 +101,7 @@ rtkRenderError err =
 rtkPosWildPat :: RtkPos -> Maybe (TH.Q TH.Pat)
 rtkPosWildPat _ = Just TH.wildP
 
-?(qqFunProtoGen expType)
+?quoteWrapper~?(qqFunProtoGen expType)
 ?(qqFunImplGen expType)
 ?(qqFunProtoGen pat)
 ?(qqFunImplGen pat)
@@ -111,6 +115,47 @@ rtkPosWildPat _ = Just TH.wildP
 ?qqParseFuns
 |]
     where banner = provenanceBanner name
+          lexerImport
+              | mode == NoFilter = "import " ++ name ++ "Lexer"
+              | otherwise = "import qualified " ++ name ++ "Lexer as L"
+          positionNote = if mode == NoFilter then " (padded with a start token in front)" else ""
+          -- Lex the body in its own coordinate system. Textual padding would
+          -- shift first-line columns and leave the final marker inside the
+          -- last implicit block (or a trailing line comment).
+          quoteWrapper
+              | mode == NoFilter = ""
+              | otherwise = [str|-- Preserve the columns following shortened splices. Keep each dollar run
+-- together with its identifier and any ':' marking an explicit splice.
+rtkScanQuote :: String -> Either String [L.PosToken]
+rtkScanQuote src = do
+  let parts = split src
+  expanded <- mapM replaceAllPatterns parts
+  ts <- L.scanTokens (concat expanded)
+  let starts = positions (L.AlexPn 0 1 1) (zip parts expanded)
+      original = M.fromDistinctAscList (zip [0..] starts)
+      restore (L.PosToken p@(L.AlexPn i _ _) t) = L.PosToken (M.findWithDefault p i original) t
+  return (if parts == expanded then ts else map restore ts)
+  where
+    split [] = []
+    split s@('$' : _) =
+      let (ds, rest) = span (== '$') s
+          (var, after) = span (\c -> C.isAlphaNum c || c == '_' || c == ':') rest
+      in (ds ++ var) : split after
+    split s = let (plain, rest) = break (== '$') s in plain : split rest
+    positions p [] = [p]
+    positions p ((raw, cooked) : rest) =
+      let (end, ps) = mapAccumL (\pos c -> (L.alexMove pos c, pos)) p raw
+          here = if raw == cooked then ps else replicate (length cooked) p
+      in here ++ positions end rest
+
+rtkQuoteTokens :: L.Token -> [L.PosToken] -> [L.PosToken]
+rtkQuoteTokens dummy ts = L.PosToken (L.AlexPn 0 1 1) dummy : finish ts
+  where
+    finish [eof@(L.PosToken p L.EndOfFile)] = [L.PosToken p dummy, eof]
+    finish (t : rest) = t : finish rest
+    finish [] = []
+
+|]
           pat = "Pat"
           expType = "Exp"
           proxyRules = getProxyRules info
@@ -160,11 +205,18 @@ rtkPosWildPat _ = Just TH.wildP
                                              (M.lookup typeName $ getRuleToStartInfo info)
           constructorFor typeName = fromMaybe (error $ "Internal error (GenQ): no start constructor found for type '" ++ typeName ++ "'")
                                               (M.lookup typeName typeNameToConstructor)
-          qqFunProtoGen typ = [str|?(qqFunName typ) :: Data.Data a => String -> (?startRuleName -> a) -> String -> TH.?typ~Q|]
+          dummyType = if mode == NoFilter then "String" else "L.Token"
+          dummyArg ty
+              | mode == NoFilter = show (startTokenFor ty)
+              | otherwise = "L." ++ tokenName (startTokenFor ty)
+          parseQuote
+              | mode == NoFilter = [str|s1 <- either fail return (replaceAllPatterns s)
+  ast <- case scanTokens (dummy ++ " " ++ s1 ++ " " ++ dummy) >>= parse?name of|]
+              | otherwise = "ast <- case rtkScanQuote s >>= rtkParseWith (rtkQuoteTokens dummy) of"
+          qqFunProtoGen typ = [str|?(qqFunName typ) :: Data.Data a => ?dummyType -> (?startRuleName -> a) -> String -> TH.?typ~Q|]
           dataToExpCall typ var = [str|  dataTo?typ~Q (?(antiExprsGen typ)) ?var|]
           qqFunImplGen typ = [str|?(qqFunName typ ) dummy func s = do
-  s1 <- either fail return (replaceAllPatterns s)
-  ast <- case scanTokens (dummy ++ " " ++ s1 ++ " " ++ dummy) >>= parse?name of
+  ?parseQuote
            Left err -> fail (rtkRenderError err)
            Right a -> return a
   let expr = func ast
@@ -204,7 +256,7 @@ rtkPosWildPat _ = Just TH.wildP
                                        case getSDataTypeName ruleGroup of
                                          typeName@(s : rest) ->
                                            let sortFunName = sortNameToHaskellName $ C.toLower s : rest
-                                               dummy = "\"" ++ startTokenFor typeName ++ "\""
+                                               dummy = dummyArg typeName
                                                getFun = "get" ++ typeName
                                                dataConstructor = constructorFor typeName
                                            in

@@ -6,6 +6,7 @@ module DebugOptions
     ) where
 
 import Options.Applicative
+import Syntax (TokenFilter(..))
 
 -- | Compilation stages for selective debugging
 data DebugStage = StageLex
@@ -45,6 +46,7 @@ data DebugOptions = DebugOptions
     , generatePp :: Bool
     -- Pretty-printer layout: False = flat (9a default), True = block (9b)
     , ppLayoutBlock :: Bool
+    , tokenFilter :: TokenFilter
 
     -- Analysis and statistics
     , showStats :: Bool
@@ -87,6 +89,7 @@ defaultDebugOptions file dir = DebugOptions
     , debugPpSpec = False
     , generatePp = False
     , ppLayoutBlock = False
+    , tokenFilter = NoFilter
     , showStats = False
     , analyzeConflicts = False
     , showRuleGraph = False
@@ -107,6 +110,11 @@ parsePpLayout :: String -> Maybe Bool
 parsePpLayout "flat"  = Just False
 parsePpLayout "block" = Just True
 parsePpLayout _       = Nothing
+
+layoutKeywords :: String -> [String]
+layoutKeywords input = case break (== ',') input of
+    (word, []) -> [word]
+    (word, _ : rest) -> word : layoutKeywords rest
 
 -- | Parse debug stage from string
 parseStage :: String -> Maybe DebugStage
@@ -181,6 +189,13 @@ debugOptionsParser = DebugOptions
        <> metavar "flat|block"
        <> value False
        <> help "Pretty-printer layout: flat (default, one line) or block (indented)" )
+    <*> ( (FilterModule <$> strOption
+            ( long "token-filter" <> metavar "MODULE"
+           <> help "Run MODULE.filterTokens before ordinary and quasiquote parsing" ))
+      <|> (LayoutKeywords . layoutKeywords <$> strOption
+            ( long "layout" <> metavar "KEYWORD[,KEYWORD...]"
+           <> help "Insert virtual braces and semicolons after these layout keywords" ))
+      <|> pure NoFilter )
 
     -- Analysis and statistics
     <*> switch
