@@ -71,7 +71,7 @@ import Data.List (intercalate)
 
 import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
-import GrammarQQ (clause)
+import GrammarQQ (clause, rule)
 
 import Diagnostics (Diagnostic, SourcePos(..), diagnosticFromPositioned)
 import TokenProcessing (unBackQuote)
@@ -145,37 +145,38 @@ mapGrammarRules _ g                              = qqOnly "Grammar" g
 -- Rule accessors (transparent over the RuleWithOptions wrapper)
 --------------------------------------------------------------------------------
 
+-- Match the four headers from grammar.pg once for all the accessors.
+-- The splices bind the original nodes, including the body's source position.
+data RuleParts = RuleParts
+    { headerName :: GP.Name
+    , headerType :: Maybe GP.Name
+    , headerFunc :: Maybe GP.Name
+    , bodyClause :: GP.Clause
+    }
+
+ruleParts :: GP.Rule -> RuleParts
+ruleParts (GP.RuleWithOptions _ _ r) = ruleParts r
+ruleParts [rule| $Name:n = $cl ; |] =
+    RuleParts n Nothing Nothing cl
+ruleParts [rule| $Name:t : $Name:n = $cl ; |] =
+    RuleParts n (Just t) Nothing cl
+ruleParts [rule| $Name:t . $Name:f : $Name:n = $cl ; |] =
+    RuleParts n (Just t) (Just f) cl
+ruleParts [rule| . $Name:f : $Name:n = $cl ; |] =
+    RuleParts n Nothing (Just f) cl
+ruleParts r = qqOnly "Rule" r
+
 ruleName :: GP.Rule -> String
-ruleName (GP.RuleSimple _ n _)        = nameText n
-ruleName (GP.RuleTyped _ _ n _)       = nameText n
-ruleName (GP.RuleTypedFunc _ _ _ n _) = nameText n
-ruleName (GP.RuleFunc _ _ n _)        = nameText n
-ruleName (GP.RuleWithOptions _ _ r)   = ruleName r
-ruleName r                            = qqOnly "Rule" r
+ruleName = nameText . headerName . ruleParts
 
 ruleTypeName :: GP.Rule -> Maybe String
-ruleTypeName (GP.RuleSimple _ _ _)        = Nothing
-ruleTypeName (GP.RuleTyped _ t _ _)       = Just (nameText t)
-ruleTypeName (GP.RuleTypedFunc _ t _ _ _) = Just (nameText t)
-ruleTypeName (GP.RuleFunc _ _ _ _)        = Nothing
-ruleTypeName (GP.RuleWithOptions _ _ r)   = ruleTypeName r
-ruleTypeName r                            = qqOnly "Rule" r
+ruleTypeName = fmap nameText . headerType . ruleParts
 
 ruleFunc :: GP.Rule -> Maybe String
-ruleFunc (GP.RuleSimple _ _ _)        = Nothing
-ruleFunc (GP.RuleTyped _ _ _ _)       = Nothing
-ruleFunc (GP.RuleTypedFunc _ _ f _ _) = Just (nameText f)
-ruleFunc (GP.RuleFunc _ f _ _)        = Just (nameText f)
-ruleFunc (GP.RuleWithOptions _ _ r)   = ruleFunc r
-ruleFunc r                            = qqOnly "Rule" r
+ruleFunc = fmap nameText . headerFunc . ruleParts
 
 ruleClause :: GP.Rule -> GP.Clause
-ruleClause (GP.RuleSimple _ _ c)        = c
-ruleClause (GP.RuleTyped _ _ _ c)       = c
-ruleClause (GP.RuleTypedFunc _ _ _ _ c) = c
-ruleClause (GP.RuleFunc _ _ _ c)        = c
-ruleClause (GP.RuleWithOptions _ _ r)   = ruleClause r
-ruleClause r                            = qqOnly "Rule" r
+ruleClause = bodyClause . ruleParts
 
 ruleOptions :: GP.Rule -> [GP.Option]
 ruleOptions (GP.RuleWithOptions _ opts r) = opts ++ ruleOptions r
