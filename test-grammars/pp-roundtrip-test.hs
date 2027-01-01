@@ -2,6 +2,7 @@
 -- Check both tree equality and stability of the second print.
 
 import Control.Monad (forM_, unless)
+import Data.Char (isSpace)
 import System.Environment (getArgs)
 import System.Exit (die)
 
@@ -119,6 +120,42 @@ checkLayout mode = do
         _ -> die ("Unknown layout " ++ mode)
     printed <- roundTrip src parseBlock BPp.ppProgram src
     unless (printed == expected) $ die ("Wrong " ++ mode ++ " layout: " ++ show printed)
+    checkCLayout mode
+
+-- Start with one line so the printer has to supply the structure. Compare
+-- indentation and the contents of each significant line. Token spacing is
+-- free to vary, and roundTrip checks the parse and second print separately.
+checkCLayout :: String -> IO ()
+checkCLayout mode = forM_ examples $ \block -> do
+    let src = unwords (map (dropWhile isSpace) block)
+        expected = if mode == "block" then block else [src]
+    printed <- roundTrip src parseC CPp.ppProgram src
+    unless (shape (lines printed) == shape expected) $
+        die ("Wrong C " ++ mode ++ " layout\nExpected:\n" ++ unlines expected ++ "Printed:\n" ++ printed)
+  where
+    shape ls = [(length (takeWhile isSpace l), filter (not . isSpace) l)
+               | l <- ls, not (all isSpace l)]
+    examples =
+        [ [ "int main() {"
+          , "  int x = 1;"
+          , "  {"
+          , "    int y = 2;"
+          , "    x = x + y;"
+          , "  }"
+          , "  return x;"
+          , "}"
+          ]
+        , [ "int main() {"
+          , "  int x = 0;"
+          , "  if (x) {"
+          , "    x = 1;"
+          , "  } else {"
+          , "    x = 2;"
+          , "  }"
+          , "  return x;"
+          , "}"
+          ]
+        ]
 
 -- The right operand of a left-associative operator can require grouping
 -- even when both children have the same constructor.
