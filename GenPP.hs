@@ -378,15 +378,12 @@ unwordsExpr exprs = text "unwords" <+> brackets (hcat (punctuate (text ", ") exp
 -- Block layout (task 9b): indentation driven structurally by block lists.
 --------------------------------------------------------------------------------
 
--- The set of types whose top clause is a block list (an STMany with no
--- separator or a ';' separator). A field of such a type renders as an
--- indented, line-broken block; this set is what lets the per-clause walk stay
--- delimiter-agnostic - it splices lay<Type> and the list type supplies the
--- indentation.
+-- The list printer supplies indentation. Its callers need no knowledge of
+-- the delimiters that surround the list.
 genPPBlock :: NormalGrammar -> Either Diagnostic String
 genPPBlock grammar = do
     plan <- makePlan PPBlock grammar lmap
-    let blocky = blockyTypes plan named
+    let blocky = blockyTypes plan lmap named
     bodies <- mapM (genBlockRule plan lmap blocky) named
     return $ render $ vcat (ppHeader plan grammar : engineDoc : map (\d -> text "" $$ d) bodies)
   where
@@ -400,23 +397,23 @@ genBlockRule plan lmap blocky (typeName, clause) = case clause of
     STOpt cl         -> genBlockOpt plan lmap typeName cl
     STAltOfSeq seqs  -> genData plan lmap typeName seqs
 
--- The types whose values are statement/declaration-shaped: a type some of
--- whose constructors contain a statement-terminator literal (';'). A
--- no-separator list of such a type is a block list (each element wants its
--- own line); a no-separator list of anything else stays inline. This keeps
--- statement and field-declaration lists breaking while leaving inline
--- repetitions - modifier lists ('public' 'static' ...) and dotted-name
--- continuations ('.' id)* - on one line. (';' is the statement terminator
--- the layout heuristic already recognizes; ';'-separated lists are blocks
--- regardless, see isBlockSep.)
-blockyTypes :: Plan -> [(ID, SyntaxTopClause)] -> Set.Set ID
-blockyTypes plan named = Set.fromList
-    [ ty | (ty, STAltOfSeq seqs) <- named
-         , any hasTerminator (filter needGenereateAlt seqs) ]
+-- A statement or declaration can supply its own ';' or wrap a single
+-- child that supplies it. For example, C's BlockItem wraps a Statement or
+-- a Declaration. Propagate through these wrappers until no type is added,
+-- so chains and cycles are independent of rule order.
+blockyTypes :: Plan -> LexMap -> [(ID, SyntaxTopClause)] -> Set.Set ID
+blockyTypes plan tokens named = close direct
   where
-    hasTerminator (STSeq _ clauses) = any isTerminator clauses
+    arms = [(ty, cs) | (ty, STAltOfSeq seqs) <- named, s@(STSeq _ cs) <- seqs,
+                       needGenereateAlt s]
+    direct = Set.fromList [ty | (ty, cs) <- arms, any isTerminator cs]
     isTerminator (SSIgnore x) = maybe False (`elem` terminatorLiterals) (Map.lookup x (literals plan))
     isTerminator _            = False
+    wrappers = [(ty, child) | (ty, [SSId x]) <- arms, Map.notMember x tokens,
+                              Just child <- [Map.lookup x (ruleTypes plan)]]
+    close known =
+        let next = Set.fromList [ty | (ty, child) <- wrappers, Set.member child known]
+        in if next `Set.isSubsetOf` known then known else close (Set.union known next)
 
 -- Statement-terminator literals recognized by the block-layout heuristic.
 terminatorLiterals :: [String]
@@ -483,7 +480,7 @@ blockElemFun plan lmap cl = case cl of
 
 -- Whether a list lays out as a block (indented, one element per line). A ';'
 -- separator always means a statement list. A separatorless list is a block
--- only when its elements are themselves multi-token ('blockyTypes'); a
+-- only when its elements are statement-shaped ('blockyTypes'); a
 -- separatorless list of single-token keywords (modifiers) stays inline. Any
 -- other separator (notably ',') stays inline.
 isBlockSep :: Bool -> Maybe String -> Bool

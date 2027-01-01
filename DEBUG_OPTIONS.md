@@ -185,10 +185,14 @@ Choose the pretty-printer's layout (only meaningful with `--generate-pp` or
   (statement/declaration lists), so the `{` `}` / `begin` `end` delimiters
   need no special handling and a grammar with no block lists degrades to flat.
 
-Block mode adds a small layout engine to the generated module. It assumes
-that whitespace between tokens does not affect the parse. Indentation
-works best for languages such as C and PL/0 with explicit statement
-terminators. Preambles may run together.
+Block mode puts each item of a `;`-separated list on its own line. For
+lists without a separator, it looks for a `;` in an element constructor
+or in a rule that the constructor wraps as its only symbol. For example,
+the C grammar's `BlockItem` wraps a `Statement` or a `Declaration`, so
+both kinds of item get indented. Comma-separated lists stay inline.
+
+The generated layout engine assumes that whitespace between tokens does
+not affect the parse. Preambles may run together.
 
 **Example:**
 ```bash
