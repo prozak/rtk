@@ -45,6 +45,11 @@ diff /tmp/out/GrammarQQ.hs    test/golden/grammar/GrammarQQ.hs     # identical
 RTK parses its own grammar with the parser it generated from that grammar and
 reproduces that parser exactly.
 
+To verify an installed executable against a release tag, use
+`./test-installed-bootstrap.sh /path/to/rtk /path/to/release-checkout`.
+The [release checklist](docs/releasing.md#5-verify-and-close-out) explains
+how to keep the installation and comparison separate from local builds.
+
 `make test-pp` also checks this fixed point through the generated printer.
 It parses every `test-grammars/*.pg` and `tutorials/*/*.pg` with the generated
 lexer and parser, before `cleanGrammarTokens` strips the delimiters from
