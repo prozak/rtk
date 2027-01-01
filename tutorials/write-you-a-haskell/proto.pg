@@ -1,11 +1,8 @@
 grammar 'Proto';
 
 # ProtoHaskell-lite: the chapter 8-12 stretch of "Write You a Haskell"
-# (see docs/write-you-a-haskell.md) with EXPLICIT block delimiters -
-# case alternatives are braced and ';'-separated instead of using the
-# offside rule. Layout-sensitive lexing for RTK is tracked separately
-# (github issue #95); with it, this grammar would accept indented
-# programs unchanged.
+# (see docs/write-you-a-haskell.md). Case alternatives are braced and
+# ';'-separated. Generate with --layout=of to accept indentation too.
 #
 # Extends poly.pg with:
 #  - 'data' declarations: type parameters, '|'-separated constructor

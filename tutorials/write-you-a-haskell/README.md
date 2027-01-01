@@ -29,9 +29,10 @@ make repl-poly              # or repl-lc / repl-stlc / repl-proto
 | 3 | 7 (Hindley-Milner) | `poly.pg` + `poly-main.hs` | done |
 | 4 | 8-12 (ProtoHaskell-lite) | `proto.pg` + `proto-main.hs`, explicit `{ ; }` | done |
 
-Phase 4 uses explicit block delimiters; making RTK able to lex layout
-(the offside rule) so the same grammar accepts indented programs is
-tracked independently in [issue #95](https://github.com/prozak/rtk/issues/95).
+Phase 4 builds with explicit block delimiters. Run `make test-layout`
+from the repository root to generate the same grammar with `--layout=of`
+and [compare indented and braced alternatives](../../test/layout/Proto.hs)
+in the parser and quasiquoter.
 
 Chapter 3's content (writing a parser combinator library) is replaced by
 RTK itself; its calculator example is subsumed by `lc.pg`. Chapters 13+

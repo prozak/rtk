@@ -106,6 +106,30 @@ In general, use `rtk <grammar-file>.pg <output-directory>`. Here RTK also
 writes `gen/CalcQQ.hs` for quasi-quotation. The AST types live in the parser
 module.
 
+### Accept indented blocks
+
+Keep braces and semicolons in the grammar. With `--layout=of`, the
+generated parser and quasiquoters also accept indented alternatives.
+For example, generate the [ProtoHaskell parser](tutorials/write-you-a-haskell/proto.pg)
+with the following command.
+
+```sh
+rtk --layout=of tutorials/write-you-a-haskell/proto.pg gen
+```
+
+This expression parses like `case x of { A -> 1 ; B -> 2 }`.
+
+```haskell
+case x of
+  A -> 1
+  B -> 2
+```
+
+The [executable example](test/layout/Proto.hs) also supplies the outer
+declaration's terminating semicolon. Run `make test-layout` to check both
+forms. See [token filters](DEBUG_OPTIONS.md#token-filters) for nesting,
+error positions and the custom `--token-filter=MODULE` hook.
+
 ### Print an AST as source
 
 `rtk --generate-pp Calc.pg gen` also writes `gen/CalcPP.hs`. Its
@@ -134,12 +158,16 @@ Compile the generated modules in your own project with these dependencies.
 - `containers` — the quasi-quoter keeps its shortcut table in a `Data.Map`
 - `template-haskell` — the quasi-quoter builds `Language.Haskell.TH` splices
 
-If you only use the lexer and parser (no quasi-quotation), `array` and `syb`
-are enough. For all three modules, use this Cabal dependency list.
+By default the lexer and parser need only `array` and `syb`. For all
+three modules, use this Cabal dependency list.
 
 ```
 build-depends: base, array, syb, containers, template-haskell
 ```
+
+With `--layout`, also add the `rtk` library to `build-depends` or compile
+the standalone [RTKLayout.hs](RTKLayout.hs) alongside the parser.
+With `--token-filter`, supply your filter module.
 
 ## Grammar Format
 

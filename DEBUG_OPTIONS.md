@@ -134,6 +134,78 @@ rtk test-grammars/p.pg test-out --debug-pp-spec
 
 **Use case:** Inspect the generated `pp<Type>` functions for a grammar.
 
+## Token filters
+
+Choose at most one of the following options when generating a parser.
+Both keep `scanTokens` and `alexScanTokens` raw. The generated parser
+applies the filter once, so callers still use `scanTokens src >>= parseTrees`
+for the [Trees grammar](test/layout/trees.pg). Expression and pattern
+quasiquotes apply the same filter to the body after expanding shortcuts.
+The filter sees the original source positions, even after a shorthand
+splice such as `$e`. RTK adds the internal start and end markers afterwards,
+so they cannot shift the first token or keep a block open.
+
+### `--layout=KEYWORD[,KEYWORD...]`
+
+```sh
+rtk --layout=do,where test/layout/trees.pg gen
+```
+
+Keep the layout keywords and the three literals `{`, `;` and `}` in the
+grammar. RTK resolves them to token constructors at generation time.
+The generated parser imports [RTKLayout](RTKLayout.hs). Compile that
+base-only module alongside the generated code or depend on the `rtk`
+library. The lexer should skip whitespace, including line endings.
+
+For example, these lines parse as `do { a ; where { b ; c } ; d }`.
+
+```text
+do
+  a
+  where
+    b
+    c
+  d
+```
+
+- After a keyword, a literal `{` starts an explicit block. Its separators
+  and closing brace must be written out. A nested keyword can start a
+  new indented block inside it.
+- Otherwise the first item sets the block's column. Another token starting
+  a later line at that column starts a sibling. Deeper indentation continues
+  the current item. A nested implicit block must start farther right.
+- Dedenting closes implicit blocks. An explicit closing brace closes any
+  intervening implicit blocks. End of input closes all remaining implicit
+  blocks. Inserted tokens take the position of the following token or EOF.
+- The filter uses token positions only. It does not infer top-level blocks
+  or consult the parser to end a block before a same-line token such as
+  `in`. Use explicit braces in those cases.
+
+With `--layout`, a request for `--pp-layout=block` produces flat output
+with explicit delimiters. The generated printer includes a note explaining
+the fallback.
+
+### `--token-filter=MODULE`
+
+Supply a Haskell module exporting `filterTokens :: [PosToken] -> [PosToken]`.
+Import the generated lexer for its token types. The parser imports your
+module, so importing the parser from the filter would create a cycle.
+Preserve positions and the single final `EndOfFile` token.
+
+```sh
+rtk --token-filter=Filter test/layout/trees.pg gen
+```
+
+See [Filter.hs](test/layout/Filter.hs) and its [compiled test](test/layout/Custom.hs).
+The filter runs for every ordinary parse and when GHC compiles a quote.
+For a custom filter that changes whitespace semantics, select the printer
+layout explicitly. RTK cannot infer such behavior from a module name.
+
+Library callers should pass the same `Syntax.TokenFilter` value to
+`genXWithFilter`, `genYWithFilter`, `genQWithFilter` and `genPPWithFilter`.
+The existing `genX`, `genY`, `genQ` and `genPP` use `NoFilter`. Run `make test-layout` to
+build and exercise both options.
+
 ## Optional Generators
 
 ### `--generate-pp`

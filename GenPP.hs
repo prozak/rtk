@@ -18,7 +18,7 @@
 -- printer walks exactly the constructor set the AST declares. Terminal text
 -- for fixed-literal tokens is reconstructed with the shared
 -- 'literalTokenText' helper that "GenY" also uses.
-module GenPP (genPP, PPLayout(..))
+module GenPP (genPP, genPPWithFilter, PPLayout(..))
     where
 
 import Data.List (intercalate)
@@ -42,31 +42,19 @@ data PPLayout = PPFlat | PPBlock
 type LexMap = Map.Map String LexicalRule
 
 genPP :: PPLayout -> NormalGrammar -> Either Diagnostic String
-genPP PPFlat  grammar = genPPFlat grammar
-genPP PPBlock grammar
-    -- Forward guard (TODO(#95)/task 12): block layout assumes the lexer
-    -- ignores whitespace. That holds for every grammar today; if a
-    -- layout-sensitive (offside/indentation) lexer ever lands, block layout
-    -- could change the token stream and thus the parse, so fall back to flat
-    -- with a one-line note instead of silently emitting a wrong program.
-    | layoutSensitive grammar = withNote <$> genPPFlat grammar
-    | otherwise               = genPPBlock grammar
+genPP = genPPWithFilter NoFilter
+
+-- Reconstruct explicit delimiters without introducing layout boundaries.
+genPPWithFilter :: TokenFilter -> PPLayout -> NormalGrammar -> Either Diagnostic String
+genPPWithFilter (LayoutKeywords _) PPBlock grammar = withNote <$> genPPFlat grammar
   where
     withNote = insertNote
-        ("-- NOTE: block layout was requested but the grammar's lexer is "
-         ++ "layout-sensitive; emitting flat layout (whitespace would change "
-         ++ "the parse).")
-
--- | Whether the grammar's lexer is sensitive to whitespace/indentation. There
--- is no way to express offside or indentation lexing in the grammar language
--- yet (issue #95 / task 12), so this is always 'False' for now; the guard
--- above is the place to teach block layout to bow out once that changes.
-layoutSensitive :: NormalGrammar -> Bool
-layoutSensitive _ = False -- TODO(#95): detect offside/indentation-sensitive lexers
+        "-- NOTE: --layout is active. Using flat output with explicit delimiters for this layout-sensitive grammar."
+genPPWithFilter _ PPFlat grammar = genPPFlat grammar
+genPPWithFilter _ PPBlock grammar = genPPBlock grammar
 
 -- | Splice an extra comment line in right after the provenance banner (the
--- first line) of a generated module. Only used by the layout-sensitive
--- fallback, which is unreachable today.
+-- first line) of a generated module.
 insertNote :: String -> String -> String
 insertNote note src = case lines src of
     (banner : rest) -> unlines (banner : note : rest)

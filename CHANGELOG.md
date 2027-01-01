@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Generated parsers and quasiquoters can share a custom token filter via
+  `--token-filter=MODULE`. Use `--layout=of` or a comma-separated list of
+  keywords to accept indented blocks alongside explicit braces (#95).
+  The built-in layout mode uses flat printing with explicit delimiters
+  even when block output is requested (#296).
 - Generated printers now recover parentheses from lifted grammar rules in
   both layouts. For example, printing `(A | B)*` preserves the scope of the
   repetition (#264). `make test-pp` checks both layouts on the test and
