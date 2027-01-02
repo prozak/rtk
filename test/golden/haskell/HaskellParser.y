@@ -595,7 +595,7 @@ TyCls : qq_TyCls { Anti_TyCls (tkVal_qq_TyCls $1) } |
         conid { Ctr__TyCls__0 (rtkPosOf $1) (tkVal_conid $1) }
 
 TyCon : qq_TyCon { Anti_TyCon (tkVal_qq_TyCon $1) } |
-        conid { Ctr__TyCon__0 (rtkPosOf $1) (tkVal_conid $1) }
+        conid { TypeName (rtkPosOf $1) (tkVal_conid $1) }
 
 TyVar : qq_TyVar { Anti_TyVar (tkVal_qq_TyVar $1) } |
         varid { Ctr__TyVar__0 (rtkPosOf $1) (tkVal_varid $1) }
@@ -1761,11 +1761,11 @@ instance RtkPosOf TyCls where
     rtkPosOf (Anti_TyCls _) = rtkNoPos
     rtkPosOf (Ctr__TyCls__0 p _) = p
 data TyCon = Anti_TyCon String |
-             Ctr__TyCon__0 RtkPos String
+             TypeName RtkPos String
              deriving (Ord, Eq, Show, Gen.Data, Gen.Typeable)
 instance RtkPosOf TyCon where
     rtkPosOf (Anti_TyCon _) = rtkNoPos
-    rtkPosOf (Ctr__TyCon__0 p _) = p
+    rtkPosOf (TypeName p _) = p
 data TyVar = Anti_TyVar String |
              Ctr__TyVar__0 RtkPos String |
              Anti__List_TyVar String
