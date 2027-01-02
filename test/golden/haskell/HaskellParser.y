@@ -111,8 +111,6 @@ tok__rparen__4 { L.PosToken _ L.Tk__tok__rparen__4 }
 tok__lparen__2 { L.PosToken _ L.Tk__tok__lparen__2 }
 tok__exclamation__22 { L.PosToken _ L.Tk__tok__exclamation__22 }
 th { L.PosToken _ (L.Tk__th _) }
-ncomment { L.PosToken _ (L.Tk__ncomment _) }
-whitespace { L.PosToken _ (L.Tk__whitespace _) }
 integer { L.PosToken _ (L.Tk__integer _) }
 qq_QOp { L.PosToken _ (L.Tk__qq_QOp _) }
 qq_Op { L.PosToken _ (L.Tk__qq_Op _) }
@@ -727,8 +725,6 @@ showRtkToken L.Tk__tok__rparen__4 = "')'"
 showRtkToken L.Tk__tok__lparen__2 = "'('"
 showRtkToken L.Tk__tok__exclamation__22 = "'!'"
 showRtkToken (L.Tk__th v) = "th " ++ show v
-showRtkToken (L.Tk__ncomment v) = "ncomment " ++ show v
-showRtkToken (L.Tk__whitespace v) = "whitespace " ++ show v
 showRtkToken (L.Tk__integer v) = "integer " ++ show v
 showRtkToken (L.Tk__qq_QOp v) = "qq_QOp " ++ show v
 showRtkToken (L.Tk__qq_Op v) = "qq_Op " ++ show v
@@ -835,12 +831,6 @@ instance RtkPosOf Char where
 tkVal_th :: L.PosToken -> String
 tkVal_th (L.PosToken _ (L.Tk__th v)) = v
 tkVal_th t = error ("rtk internal error: token th expected, got " ++ showRtkToken (L.ptToken t))
-tkVal_ncomment :: L.PosToken -> String
-tkVal_ncomment (L.PosToken _ (L.Tk__ncomment v)) = v
-tkVal_ncomment t = error ("rtk internal error: token ncomment expected, got " ++ showRtkToken (L.ptToken t))
-tkVal_whitespace :: L.PosToken -> String
-tkVal_whitespace (L.PosToken _ (L.Tk__whitespace v)) = v
-tkVal_whitespace t = error ("rtk internal error: token whitespace expected, got " ++ showRtkToken (L.ptToken t))
 tkVal_integer :: L.PosToken -> String
 tkVal_integer (L.PosToken _ (L.Tk__integer v)) = v
 tkVal_integer t = error ("rtk internal error: token integer expected, got " ++ showRtkToken (L.ptToken t))
