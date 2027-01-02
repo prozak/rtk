@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- Rule graphs and expansion now distinguish individual syntax rules from
+  shared types. Unused-rule checks follow the ordinary parser start and
+  exclude quasiquote entry points (#194, #196, #193). `GrammarInfo` now
+  records the source syntax rule names in declaration order.
 - Both front ends stop after scanning for `--debug-stage lex` and show
   positioned identifier matches for `--debug-rule`. Use `--debug-stage parse`
   to check syntax too (#253).

@@ -11,7 +11,7 @@ import GenQ
 import GenPP
 import DebugOptions
 import qualified Debug as D
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Data.Data (Data)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (catMaybes, isJust)
@@ -144,7 +144,9 @@ main = do
 
     -- Expand specific rule if requested
     case expandRule opts of
-        Just ruleName -> D.showExpandedRule opts grammar2 ruleName
+        Just ruleName -> do
+            found <- D.tryShowExpandedRule opts grammar2 ruleName
+            unless found $ exitWith (ExitFailure 1)
         Nothing -> return ()
 
     -- Stage 6: Code Generation

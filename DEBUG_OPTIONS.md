@@ -302,11 +302,15 @@ rtk test-grammars/java.rtk test-out --analyze-conflicts
 **Use case:** Proactively identify grammar issues before compilation.
 
 ### `--show-rule-graph`
-Show dependencies between rules, including list elements and separators.
+Show one row per syntax rule. Rules sharing an AST type have distinct
+edges. Lifted and ignored symbols, list elements and separators all count.
+The second section lists generated rules, including the rules RTK adds
+for nested clauses, lists and shared types. Quasiquote markers and splice
+alternatives are excluded.
 
 **Example:**
 ```bash
-rtk test-grammars/java.rtk test-out --show-rule-graph
+rtk test-grammars/i14.pg test-out --show-rule-graph
 ```
 
 **Output:** Text representation showing which rules reference which.
@@ -464,11 +468,15 @@ rtk test-grammars/java.rtk test-out --validate-grammar
 ```
 
 ### `--unused-rules`
-Find rules that are defined but never referenced.
+List source syntax rules unreachable from the ordinary parser start.
+Reachability follows generated helpers and shared-type rules, including
+lifted references. A quoter entry point alone does not make a rule live.
+For example, `i14.pg` reaches both `Circle` and `Square` through `Shape`,
+but only the `Label` quoter can reach `Note`. Expect `Note` in the report.
 
 **Example:**
 ```bash
-rtk test-grammars/java.rtk test-out --unused-rules
+rtk test-grammars/i14.pg test-out --unused-rules
 ```
 
 **Use case:** Grammar cleanup.
@@ -492,11 +500,16 @@ rtk test-grammars/java.rtk test-out --suggest-shortcuts
 **Use case:** Optimize repetitive patterns.
 
 ### `--expand-rule=RULENAME`
-Show fully expanded form of a rule (inline all references).
+Expand a syntax rule such as `Clause3` or a type such as `Clause`.
+A type name includes all its declared rules, even when one has the
+same name as the type. RTK prints each reachable normalized production
+once, marks repeated visits with a back-reference and leaves lexical
+symbols unexpanded. An unknown name exits 1 before code generation.
 
 **Example:**
 ```bash
-rtk test-grammars/java.rtk test-out --expand-rule=classDeclaration
+rtk test-grammars/grammar.pg test-out --expand-rule=Clause3
+rtk test-grammars/grammar.pg test-out --expand-rule=Clause
 ```
 
 **Use case:** Understand complex nested rules.

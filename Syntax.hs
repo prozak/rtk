@@ -44,7 +44,10 @@ data GrammarInfo =
      getStartRuleName :: Maybe String,
      getRuleToStartInfo :: M.Map String String,
      getNameCounter :: Int,
-     getProxyRules :: S.Set String
+     getProxyRules :: S.Set String,
+     -- Syntax rules in declaration order, before adding type covers,
+     -- list-element proxies or quasiquoter entry points.
+     getSourceRuleNames :: [ID]
   }
   deriving (Eq, Show, Data)
 

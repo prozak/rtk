@@ -918,7 +918,9 @@ normalizeTopLevelClauses g0 =
           firstGroup = SyntaxRuleGroup firstID firstRuleGroupRules
           otherGroups = map (\ (k,v) -> SyntaxRuleGroup k v) $ M.toList nrs1
           groups = firstGroup : otherGroups
-      return $ addStartGroup $ NormalGrammar gname groups nls antiRules shortcuts (grammarImports g0) (GrammarInfo (Just firstID) M.empty counter proxyRules)
+          sourceNames = filter (not . isLexicalRule) (map ruleName (grammarRules g0))
+          info = GrammarInfo (Just firstID) M.empty counter proxyRules sourceNames
+      return $ addStartGroup $ NormalGrammar gname groups nls antiRules shortcuts (grammarImports g0) info
 
 data FillNameState = FillNameState { nameCtr :: Int, nameBase :: String }
 type FillName a = State FillNameState a
