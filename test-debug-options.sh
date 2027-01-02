@@ -220,16 +220,48 @@ echo "=== Selective Debug ==="
 # --debug-stage stops the pipeline early and must exit successfully
 test_option "--debug-stage=lex" "--debug-stage=lex" "Stopped after requested debug stage"
 test_option "--debug-stage=parse" "--debug-stage=parse" "Stopped after requested debug stage"
+# A tokenizable source can still have a syntax error. A late lexical
+# error must fail even when the requested rule has already been seen.
+check_lex_stage() {
+    local dir="$1" pg="$1/probe.pg" dest="$1/out" stdout="$1/stdout" stderr="$1/stderr"
+    shift
+    printf '%s\n' "grammar 'Probe';" 'A = ;' > "$pg" || return 1
+    $RTK_EXEC "$pg" "$dest" "$@" --debug-stage lex --debug-tokens --debug-rule A \
+        >"$stdout" 2>"$stderr" || return 1
+    [ ! -s "$stderr" ] && [ ! -e "$dest" ] &&
+        grep -Fq "LEXER OUTPUT" "$stdout" &&
+        grep -Fq 'line 2, column 1: Id "A"' "$stdout" &&
+        grep -Fq "Stopped after requested debug stage" "$stdout" &&
+        ! grep -Fq "After Parse" "$stdout" || return 1
+
+    $RTK_EXEC "$pg" "$dest" "$@" --debug-stage parse >"$stdout" 2>"$stderr"
+    [ "$?" -eq 1 ] && [ ! -s "$stdout" ] && [ ! -e "$dest" ] &&
+        grep -Fq "$pg:2:5: error:" "$stderr" || return 1
+
+    printf '%s\n' "grammar 'Probe';" 'A = B;' 'B = % ;' > "$pg" || return 1
+    $RTK_EXEC "$pg" "$dest" "$@" --debug-stage lex --debug-rule A >"$stdout" 2>"$stderr"
+    [ "$?" -eq 1 ] && [ ! -s "$stdout" ] && [ ! -e "$dest" ] &&
+        grep -Fq "$pg:3:5: error: lexical error" "$stderr"
+}
+
+echo -n "Testing lexer-only exit, traces, diagnostics and output files... "
+if lex_dir=$(mktemp -d "$OUT_DIR/lex-stage.XXXXXX") &&
+   check_lex_stage "$lex_dir" && check_lex_stage "$lex_dir" --use-handwritten; then
+    echo -e "${GREEN}PASS${NC}"
+    ((passed++))
+else
+    echo -e "${RED}FAIL${NC} - Inspect $lex_dir"
+    ((failed++))
+fi
+
 # --debug-rule traces one rule through the pipeline: one block per stage.
-# In the default (generated) front end the token stage is only a note;
-# every later stage is traced normally.
 test_option_multi "--debug-rule=Clause" "--debug-rule=Clause" \
-    "internal to the generated front end" \
+    "RULE TRACE: 'Clause' - Tokens" \
+    'time(s) in the token stream:' \
     "RULE TRACE: 'Clause' - After Parse" \
     "RULE TRACE: 'Clause' - After String Normalization" \
     "RULE TRACE: 'Clause' - After Clause Normalization" \
     "RULE TRACE: 'Clause' - After Constructor Fill"
-# the reference front end has a real token stream, so the token stage is traced too
 test_option_multi "--use-handwritten --debug-rule=Clause" "--use-handwritten --debug-rule=Clause" \
     "RULE TRACE: 'Clause' - Tokens" \
     "RULE TRACE: 'Clause' - After Parse" \

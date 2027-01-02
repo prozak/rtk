@@ -12,6 +12,7 @@ module Debug
 
     -- * Single-rule pipeline trace
     , traceRuleTokens
+    , traceGeneratedRuleTokens
     , traceRuleTokensUnavailable
     , traceRuleParsed
     , traceRuleNormal
@@ -40,6 +41,7 @@ module Debug
     , Color(..)
     ) where
 
+import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
 import qualified Lexer as L
 import Syntax
@@ -168,12 +170,22 @@ traceSection opts targetRule stage =
 -- in the source, as Id tokens with their positions. Returns whether the rule
 -- was found at this stage.
 traceRuleTokens :: DebugOptions -> String -> [L.PosToken] -> IO Bool
-traceRuleTokens opts targetRule tokens = do
+traceRuleTokens opts targetRule tokens =
+    traceIdentifiers opts targetRule
+        [(n, line, col) | L.PosToken (L.AlexPn _ line col) (L.Id n) <- tokens]
+
+traceGeneratedRuleTokens :: DebugOptions -> String -> [GL.PosToken] -> IO Bool
+traceGeneratedRuleTokens opts targetRule tokens =
+    traceIdentifiers opts targetRule
+        [(n, line, col) | GL.PosToken (GL.AlexPn _ line col) (GL.Tk__id n) <- tokens]
+
+traceIdentifiers :: DebugOptions -> String -> [(String, Int, Int)] -> IO Bool
+traceIdentifiers opts targetRule ids = do
     traceSection opts targetRule "Tokens"
-    let mentions = [pos | L.PosToken pos (L.Id name) <- tokens, name == targetRule]
+    let mentions = [(line, col) | (n, line, col) <- ids, n == targetRule]
     if null mentions
         then do
-            reportNotFoundAtStage opts targetRule [n | L.PosToken _ (L.Id n) <- tokens]
+            reportNotFoundAtStage opts targetRule [n | (n, _, _) <- ids]
             return False
         else do
             putStrLn $ "Mentioned " ++ show (length mentions) ++ " time(s) in the token stream:"
@@ -181,15 +193,15 @@ traceRuleTokens opts targetRule tokens = do
             putStrLn ""
             return True
   where
-    showMention (L.AlexPn _ line col) =
+    showMention (line, col) =
         "  line " ++ show line ++ ", column " ++ show col ++ ": Id " ++ show targetRule
 
--- | Under --use-generated the front end has no separate token stream to
--- inspect, so the token stage of a rule trace is just a note.
+-- | Legacy fallback for callers without a token stream. The CLI now has
+-- access to positioned identifiers from both front ends.
 traceRuleTokensUnavailable :: DebugOptions -> String -> IO ()
 traceRuleTokensUnavailable opts targetRule = do
     traceSection opts targetRule "Tokens"
-    putStrLn "Token stage is internal to the generated front end; trace continues after parsing."
+    putStrLn "Token stream unavailable. The trace continues after parsing."
     putStrLn ""
 
 -- | Parsed-grammar-stage view of a rule trace (after parse, after

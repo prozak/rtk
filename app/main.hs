@@ -1,7 +1,7 @@
 import Lexer
 import Parser (parse)
 import Syntax
-import Frontend (cleanGrammarTokens, parseWithGenerated, scanTokensGenerated)
+import Frontend (cleanGrammarTokens, lexGenerated, parseGeneratedTokens)
 import Diagnostics (Diagnostic (..), renderDiagnostic)
 import StringLiterals
 import Normalize
@@ -38,53 +38,28 @@ main = do
                 when found $ writeIORef ruleFound True
             Nothing -> return ()
 
-    -- Stages 1-2: front end (lexing and parsing). The default is the
-    -- self-hosted front end: the lexer/parser RTK generated from
-    -- test-grammars/grammar.pg (compiled from the test/golden/grammar
-    -- snapshot) plus the AST adapter. --use-handwritten swaps in the
-    -- hand-written reference Lexer.x/Parser.y instead; everything after this
-    -- point is the same shared pipeline. The generated front end has no
-    -- token post-processing stage, so --debug-tokens shows the raw generated
-    -- token stream and --debug-stage lex stops after the combined front end.
+    -- Both lexers consume through EOF before returning Right. Share the
+    -- resulting stream between token output, tracing and the parser.
+    let frontEnd scan parseTokens display traceTokens = do
+            (eTokens, lexTime) <- runStageWith id opts "Lexical Analysis" (scan content)
+            tokens <- orDie opts eTokens
+            when (debugTokens opts) $ display tokens
+            traceRule $ \name -> traceTokens opts name tokens
+            when (debugStage opts == Just StageLex) exitAfterDebug
+
+            (eGrammar, parseTime) <- runStage opts "Parsing" (parseTokens tokens)
+            g <- orDie opts eGrammar
+            return (g, [lexTime, parseTime])
+        displayGenerated tokens = do
+            D.debugSection opts "LEXER OUTPUT - TOKENS (generated front end)"
+            putStrLn $ "Total tokens: " ++ show (length tokens)
+            putStrLn ""
+            mapM_ print tokens
+
     (grammar, frontEndTimings) <-
         if useGenerated opts
-            then do
-                when (debugTokens opts) $ do
-                    D.debugSection opts "LEXER OUTPUT - TOKENS (generated front end)"
-                    case scanTokensGenerated content of
-                        Left _     -> return () -- the parse below reports it
-                        Right toks -> do
-                            putStrLn $ "Total tokens: " ++ show (length toks)
-                            putStrLn ""
-                            mapM_ putStrLn toks
-                (eGrammar, maybeT) <- runStage opts "Front End (generated)" $
-                    parseWithGenerated content
-                g <- orDie opts eGrammar
-                traceRule $ \name -> do
-                    D.traceRuleTokensUnavailable opts name
-                    return False
-                when (debugStage opts == Just StageLex)
-                    exitAfterDebug
-                return (g, [maybeT])
-            else do
-                -- Stage 1: Lexical Analysis
-                (eTokens, maybeT1) <- runStage opts "Lexical Analysis" $ scanTokens content
-                tokens <- orDie opts eTokens
-
-                when (debugTokens opts) $
-                    D.printTokens opts tokens
-
-                traceRule $ \name -> D.traceRuleTokens opts name tokens
-
-                when (debugStage opts == Just StageLex)
-                    exitAfterDebug
-
-                -- Stage 2: Parsing (plus the shared token-text cleanup;
-                -- the generated front end applies the same pass inside
-                -- parseWithGenerated)
-                (eGrammar, maybeT2) <- runStage opts "Parsing" $ fmap cleanGrammarTokens (parse tokens)
-                g <- orDie opts eGrammar
-                return (g, [maybeT1, maybeT2])
+            then frontEnd lexGenerated parseGeneratedTokens displayGenerated D.traceGeneratedRuleTokens
+            else frontEnd scanTokens (fmap cleanGrammarTokens . parse) (D.printTokens opts) D.traceRuleTokens
 
     when (debugParse opts) $
         D.printParsedGrammar opts grammar
@@ -264,9 +239,14 @@ orDie _    (Right a) = return a
 -- to normal form inside the timed window, so the timing reflects the stage
 -- that produced the value rather than the stage that first consumed it.
 runStage :: Data a => DebugOptions -> String -> a -> IO (a, Maybe D.TimingInfo)
-runStage opts name value
+runStage = runStageWith D.deepForce
+
+-- The generated lexer has no Data instance for tokens. Evaluating its
+-- Either result already scans the entire input, including late failures.
+runStageWith :: (a -> a) -> DebugOptions -> String -> a -> IO (a, Maybe D.TimingInfo)
+runStageWith force opts name value
     | profileStages opts = do
-        (result, timing) <- D.timed name $ evaluate $ D.deepForce value
+        (result, timing) <- D.timed name $ evaluate $ force value
         return (result, Just timing)
     | otherwise = return (value, Nothing)
 
