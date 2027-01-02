@@ -2,7 +2,8 @@
 # the caller to the project root and back. GEN is local to the caller.
 RTK_INPUTS := $(ROOT)/rtk.mk $(ROOT)/rtk.cabal \
     $(wildcard $(addprefix $(ROOT)/,*.hs *.x *.y app/*.hs src/generated/*.hs \
-                test/golden/grammar/*.hs test/golden/grammar/*.x test/golden/grammar/*.y))
+                test/golden/grammar/*.hs test/golden/grammar/*.x test/golden/grammar/*.y \
+                test/golden/haskell/*.hs test/golden/haskell/*.x test/golden/haskell/*.y))
 
 # Let Cabal check the executable once per invocation. Only changes to its
 # inputs or to the grammar should invalidate the generated files.

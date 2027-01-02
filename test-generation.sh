@@ -5,14 +5,15 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 tutorial=tutorials/lets-build-a-compiler
-mkdir -p "$tmp"/{app,src/generated,test/golden/grammar,test-grammars,test-out} "$tmp/$tutorial/gen"
+mkdir -p "$tmp"/{app,src/generated,test/golden/grammar,test/golden/haskell,test-grammars,test-out} "$tmp/$tutorial/gen"
 cp makefile rtk.mk "$tmp/"
 cp "$tutorial/Makefile" "$tmp/$tutorial/"
 cd "$tmp"
 
 # Simulate a warm checkout. Fixed timestamps also work on coarse filesystems.
 inputs=(GenQ.hs Lexer.x Parser.y app/main.hs src/generated/Frontend.hs
-        test/golden/grammar/Grammar{Lexer.x,Parser.y,QQ.hs} rtk.cabal rtk.mk)
+        test/golden/grammar/Grammar{Lexer.x,Parser.y,QQ.hs}
+        test/golden/haskell/Haskell{Lexer.x,Parser.y,QQ.hs,PP.hs} rtk.cabal rtk.mk)
 touch -t 200001010000 makefile "${inputs[@]}" \
     test-grammars/p.pg test-grammars/p-main.hs "$tutorial"/{Makefile,calc.pg,TestQQ.hs}
 touch -t 200101010000 test-out/P{Lexer.x,Parser.y,QQ.hs,Lexer.hs,Parser.hs} \

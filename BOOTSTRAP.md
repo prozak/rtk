@@ -31,6 +31,14 @@ The snapshot in `test/golden/grammar/` is the checked-in bootstrap stage: it
 was produced by the *previous* rtk binary, exactly like the stage files of any
 self-hosting compiler, and `make accept-golden` advances it.
 
+RTK also builds a private `generated-haskell` library from
+`test/golden/haskell/`. It supplies the syntax trees, quasiquoters and
+printer used by [HaskellSource](HaskellSource.hs). Both private libraries
+build directly from the checked-in snapshots with Alex, Happy and GHC.
+A clean build needs no earlier RTK executable. See the
+[Haskell QQ roadmap](docs/haskell-qq-roadmap.md) for the declaration
+examples and the separate milestone of parsing `Normalize.hs`.
+
 ## The fixed point
 
 A default invocation regenerates RTK's own front end byte-for-byte:
@@ -45,7 +53,24 @@ diff /tmp/out/GrammarQQ.hs    test/golden/grammar/GrammarQQ.hs     # identical
 RTK parses its own grammar with the parser it generated from that grammar and
 reproduces that parser exactly.
 
-To verify an installed executable against a release tag, use
+The Haskell snapshot includes a fourth file. Use block layout to expose
+the printer’s token stream for Haskell-specific spacing.
+
+```sh
+out=$(mktemp -d)
+cabal run rtk -- --generate-pp --pp-layout=block test-grammars/haskell.pg "$out"
+for file in HaskellLexer.x HaskellParser.y HaskellQQ.hs HaskellPP.hs; do
+    cmp "$out/$file" "test/golden/haskell/$file" || exit 1
+done
+```
+
+After an intentional grammar or generator change, run `make accept-golden`
+with the existing snapshots, review the diff, then run `make test` again.
+The rebuilt libraries must reproduce the same files through both front
+ends. `make test-haskell-qq` also generates a fresh copy in `test-out/`
+and compiles the declaration tests against it.
+
+To verify all seven files with an installed executable against a release tag, use
 `./test-installed-bootstrap.sh /path/to/rtk /path/to/release-checkout`.
 The [release checklist](docs/releasing.md#5-verify-and-close-out) explains
 how to keep the installation and comparison separate from local builds.
@@ -219,7 +244,8 @@ compiles a nested comment inside a `GrammarQQ` expression.
 ## Files
 
 - `test-grammars/grammar.pg` — the grammar language specification
-- `test/golden/grammar/` — checked-in bootstrap stage (compiled into rtk)
+- `test/golden/grammar/` — grammar front end compiled into RTK
+- `test/golden/haskell/` — Haskell fragment tools compiled into RTK
 - `src/generated/Frontend.hs` — front-end entry points, shared token-text
   cleanup, generated-AST helpers
 - `Lexer.x`, `Parser.y` — hand-written reference front end
