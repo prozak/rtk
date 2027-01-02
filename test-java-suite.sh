@@ -136,6 +136,19 @@ progress_bar() {
     printf "\r[%-*s] %3d%% (%d/%d)" "$width" "${bar:0:filled}" "$percentage" "$current" "$total"
 }
 
+# Escape literal % before encoding path separators to keep reports flat.
+error_filename() {
+    local LC_ALL=C  # Count bytes, not characters, for the filename limit.
+    local name=${1//%/%25}
+    name=${name//\//%2F}.err
+    # A long path may not fit in a single filename. Use its line number
+    # in failed/list.txt, distinct from every encoded *.java.err name.
+    if (( ${#name} > 255 )); then
+        name="failure-$2.err"
+    fi
+    printf '%s\n' "$name"
+}
+
 # Test each file
 echo -e "${BLUE}Parsing files...${NC}"
 CURRENT=0
@@ -176,7 +189,7 @@ for java_file in "${JAVA_FILES[@]}"; do
         FAILED_FILES+=("$REL_PATH")
 
         # Save error output
-        ERROR_FILE="$OUTPUT_DIR/failed/${REL_PATH//\//_}.err"
+        ERROR_FILE="$OUTPUT_DIR/failed/$(error_filename "$REL_PATH" "$FAIL_COUNT")"
         cp "$OUTPUT_DIR/tmp.out" "$ERROR_FILE"
         echo "$REL_PATH" >> "$OUTPUT_DIR/failed/list.txt"
     fi

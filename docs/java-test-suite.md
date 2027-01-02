@@ -83,8 +83,14 @@ test-results/commons-lang-parse-main/
 │   └── list.txt
 └── failed/                 # Failed parses
     ├── list.txt
-    └── [files].java.err
+    └── *.err
 ```
+
+To keep reports flat without [name collisions](https://github.com/prozak/rtk/issues/229),
+the runner encodes `%` as `%25` and `/` as `%2F`. For example, `a/b_C.java`
+produces `a%2Fb_C.java.err`. Names over 255 bytes become `failure-N.err`,
+where N is the line in `failed/list.txt`. Both lists and the summary keep
+the original relative paths.
 
 ## CI Integration
 
