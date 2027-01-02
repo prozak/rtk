@@ -180,24 +180,25 @@ An adjacent second block is a syntax error at its opening delimiter.
 
 ## Known divergences (accepted and documented)
 
-The historic divergences 4 and 5 (empty alternatives, redundant-paren
-grouping) are **resolved**: the reference parser now defines the same language
-as grammar.pg — it rejects empty alternatives and lifts parenthesis groups
-exactly like grammar.pg's `Clause5 = '(' ,Clause ')'` does — and haskell.pg's
-`Gd = | ExpI ;` was rewritten as the equivalent `Gd = ExpI? ;`. What remains:
+Both front ends reject empty alternatives, lift parenthesized groups
+and handle nested comments. The remaining documented difference is
+parse-error wording. Both report the same structured position. The
+reference parser uses grammar-specific token names such as
+`unexpected identifier 'Foo'`. Generated parsers render tokens
+generically, for example `unexpected id "Foo"`. Lexical errors agree.
 
-1. **Parse-error wording.** Both front ends report the same structured
-   position, but the message text differs: the reference parser knows the
-   grammar language's token names (`unexpected identifier 'Foo', followed by:
-   …`), while generated parsers render tokens generically (`unexpected id
-   "Foo"`). Lexical errors are identical character for character.
-2. **Nested comments.** The generated lexer cannot lex nested
-   `/* /* */ */` comments (the reference lexer can; GitHub issue #25). No
-   corpus grammar nests comments — and per the authority inversion, the spec
-   (grammar.pg) does not define nested comments today.
+## Nested block comments
 
-Neither affects generated artifacts for any corpus grammar — the
-equivalence harness proves it on every run.
+Both front ends accept nested `/* ... */` comments. The specification
+uses `Ignore.nested: comment1 = '/*' '*/' ;` in `grammar.pg`. GenX
+selects the Alex user-state wrapper only when a grammar needs it.
+The generated scanner counts open delimiters and resumes normal token
+matching when the outer comment closes. EOF inside a comment reports
+the position of its outer opener.
+
+The reference lexer uses its own rules for the same delimiters.
+`make test` compares the resulting trees, positions and errors, and
+compiles a nested comment inside a `GrammarQQ` expression.
 
 ## History: the path that got here
 

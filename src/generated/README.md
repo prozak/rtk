@@ -98,6 +98,7 @@ in `BOOTSTRAP.md` for the two-phase workflow.
 
 ## Known divergences (documented, accepted)
 
-Both front ends require a single block after `imports`. The remaining
-differences concern parse-error wording and nested `/* /* */ */` comments
-(GitHub issue #25). See [BOOTSTRAP.md](../../BOOTSTRAP.md#known-divergences-accepted-and-documented).
+Both front ends require a single block after `imports` and accept
+[nested comments](../../BOOTSTRAP.md#nested-block-comments). The remaining
+documented difference is parse-error wording. See
+[BOOTSTRAP.md](../../BOOTSTRAP.md#known-divergences-accepted-and-documented).

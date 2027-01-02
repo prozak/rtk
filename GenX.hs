@@ -3,10 +3,11 @@ module GenX (genX, genXWithFilter, isAlexEscape)
     where
 
 import qualified GrammarParser as GP
+import qualified GrammarQQ as QQ
 
 import Syntax
 import Diagnostics (Diagnostic(..))
-import Frontend (altElems, nameText, seqElems, showClause, strLitText)
+import Frontend (altElems, clausePos, nameText, seqElems, showClause, strLitText)
 import Text.PrettyPrint hiding ((<>))
 import qualified Data.Set as S
 import Data.Maybe (catMaybes)
@@ -47,7 +48,9 @@ genMacroText sMacroIds macroIds tokens = do
     docs <- mapM lineFor tokens
     return $ vcat $ reverse $ catMaybes docs
   where
-    lineFor (LexicalRule {getLRuleName = name, getLClause = cl})
+    lineFor rule@LexicalRule {getLRuleName = name, getLClause = cl}
+      | isNested rule && name `S.member` macroIds =
+          lexErr name "a nested comment cannot be used as a regular expression macro"
       | name `S.member` macroIds = do
           d <- translateRuleClause name sMacroIds cl
           return $ Just $ (text "@" <> text name) <+> text "=" <+> d
@@ -78,13 +81,16 @@ genXWithFilter tokenMode (NormalGrammar { getNGrammarName = name, getLexicalRule
           -- Filtered quotes use Alex's own tab stops and character offsets
           -- to restore source positions after expanding short splices.
           extraExports = if tokenMode == NoFilter then "" else ", alexMove"
+          nested = any isNested tokens
+          wrapper = if nested then "monadUserState" else "monad"
+          eofCheck = if nested then "  rtkCheckCommentEnd\n" else ""
           header = vcat [text (provenanceBanner name),
                          text "{",
                          text "{-# LANGUAGE StandaloneDeriving, DeriveDataTypeable #-}",
                          ((text "module" <+> text name) <> text "Lexer(scanTokens, alexScanTokens, Token(..), PosToken(..), AlexPosn(..)" <> text extraExports <> text ")"), text "where",
                          text "import Data.Data (Data)",
                          text imports, text " }",
-                         text "%wrapper \"monad\""]
+                         text "%wrapper" <+> doubleQuotes (text wrapper)]
           funs_text = [str|
 -- AlexPosn is defined by the alex wrapper, so the Data instance (required by
 -- the parser's RtkPos position type) can only be attached via standalone
@@ -96,7 +102,7 @@ data PosToken = PosToken { ptPos :: AlexPosn, ptToken :: Token }
                 deriving (Show)
 
 alexEOF = do
-  (pos, _, _, _) <- alexGetInput
+?eofCheck~  (pos, _, _, _) <- alexGetInput
   return $ PosToken pos EndOfFile
 
 -- Lex the input into a token stream, returning the positioned error message
@@ -132,7 +138,7 @@ simple t (pos, _, _, _) len = return $ PosToken pos t
 rtkError ((AlexPn _ line column), _, _, str) len = alexError $ (show line) ++ ":" ++ (show column) ++ ":lexical error. Following chars: " ++ (take 10 str)
 |]
           funs = text funs_text
-          footer = vcat [text "{", adt, funs , text "}"]
+          footer = vcat [text "{", adt, if nested then text nestedActions else empty, funs, text "}"]
           nl = text ""
 
 genTokenADT :: [LexicalRule] -> Doc
@@ -148,10 +154,15 @@ genTokenADT lexical_rules = text "data" <+> text "Token" <+> text "=" <+> (joinA
 genTokens :: S.Set String -> [LexicalRule] -> Either Diagnostic Doc
 genTokens smacroIds lexical_rules = do
     toks <- mapM makeToken lexical_rules
-    return $ text "tokens" <+> text ":-" <+> vcat (toks ++ [text ". { rtkError }"])
-    where makeToken LexicalRule { getLRuleDataType = data_type, getLRuleFunc = func, getLRuleName = name, getLClause = cl } = do
+    return $ text "tokens" <+> text ":-" <+> vcat (toks ++ [initial <+> text ". { rtkError }"])
+    -- Unqualified Alex rules apply in every start code. In a comment
+    -- only that comment's own delimiters and its fallback may run.
+    where initial = if any isNested lexical_rules then text "<0>" else empty
+          makeToken rule@LexicalRule{getLRuleName = name, getLClause = cl}
+            | isNested rule = nestedRules name cl
+          makeToken LexicalRule { getLRuleDataType = data_type, getLRuleFunc = func, getLRuleName = name, getLClause = cl } = do
               cld <- translateRuleClause name smacroIds cl
-              return $ cld <+> makeProduction name data_type func
+              return $ initial <+> cld <+> makeProduction name data_type func
           makeToken (MacroRule _ _) = return empty
           makeProduction name data_type func =
             let token_name = text $ tokenName name in
@@ -159,6 +170,65 @@ genTokens smacroIds lexical_rules = do
                    "Keyword" -> text "{ simple" <+> token_name <+> text "}"
                    "Ignore"  -> text ";"
                    _         -> text "{ simple1 $ " <+> token_name <+> text "." <+> (parens $ text func) <+> text "}"
+
+-- Ignore.nested uses the existing typed-function header. Each delimiter
+-- pair gets a private start code so different comment styles cannot close
+-- one another. The fallback consumes just one character, including LF:
+-- eating two can hide a delimiter beginning at the second character.
+isNested :: LexicalRule -> Bool
+isNested (LexicalRule "Ignore" "nested" _ _) = True
+isNested _ = False
+
+nestedRules :: ID -> LClause -> Either Diagnostic Doc
+nestedRules name body = case body of
+    [QQ.clause| $StrLit:opening $StrLit:closing |]
+        | null beginText || null endText || beginText == endText ->
+            invalid "delimiters must be nonempty and distinct"
+        | otherwise ->
+            let code = "rtkNested_" ++ name
+                inside = text ("<" ++ code ++ ">")
+                enter = text ("{ rtkOpenComment " ++ code ++ " }")
+            in Right $ vcat
+                [ text "<0>" <+> alexLiteral beginText <+> enter
+                , inside <+> alexLiteral beginText <+> enter
+                , inside <+> alexLiteral endText <+> text "{ rtkCloseComment }"
+                , inside <+> text "(. | [\\n]) ;" ]
+      where beginText = strLitText opening
+            endText = strLitText closing
+    _ -> invalid "expected two literal delimiters"
+  where
+    invalid msg = Left $ Diagnostic (clausePos body) (Just ("in lexical rule '" ++ name ++ "'"))
+                        ("Ignore.nested: " ++ msg)
+
+nestedActions :: String
+nestedActions = [str|
+data AlexUserState = RtkOutside | RtkInside !AlexPosn !Int
+
+alexInitUserState = RtkOutside
+
+rtkOpenComment code input@(pos, _, _, _) len = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> alexSetUserState (RtkInside pos 1)
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth + 1))
+  alexSetStartCode code
+  skip input len
+
+rtkCloseComment input len = do
+  state <- alexGetUserState
+  case state of
+    RtkInside _ 1 -> alexSetUserState RtkOutside >> alexSetStartCode 0
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth - 1))
+    RtkOutside -> alexError "unexpected comment terminator"
+  skip input len
+
+rtkCheckCommentEnd = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> return ()
+    RtkInside (AlexPn _ l c) _ ->
+      alexError (show l ++ ":" ++ show c ++ ":lexical error: unterminated nested comment")
+|]
 
 -- Alex quoted strings are literal: backslash is not an escape character
 -- inside "..." (e.g. "\" matches a single backslash, "\'" matches a
@@ -256,16 +326,18 @@ translateElem rname sMacroIds c = case c of
     GP.Anti_Clause{}   -> cannotTranslate rname c
     _                  -> translateItem rname sMacroIds c
 
+alexLiteral :: String -> Doc
+alexLiteral lit
+    | isAlexEscape lit = text lit
+    | otherwise = doubleQuotes $ text $ backquoteStr lit
+
 -- An item (a repetition operand or a sequence element): a leaf, or a
 -- parenthesized group.
 translateItem :: ID -> S.Set ID -> LClause -> Either Diagnostic Doc
 translateItem _ sMacroIds (GP.Ref _ n)
   | nameText n `S.member` sMacroIds = Right $ text "$" <> text (nameText n)
   | otherwise                       = Right $ text "@" <> text (nameText n)
-translateItem _ _ (GP.Lit _ s)
-  | isAlexEscape lit = Right $ text lit   -- output bare escape: \n, \t, etc.
-  | otherwise        = Right $ doubleQuotes $ text $ backquoteStr lit
-  where lit = strLitText s
+translateItem _ _ (GP.Lit _ s) = Right $ alexLiteral (strLitText s)
 translateItem _ _ (GP.Dot _)      = Right $ text "."
 translateItem _ _ (GP.Regex _ re) = Right $ brackets $ text $ backquoteStrInBrackets re
 translateItem rname sMacroIds c   = translateTop rname sMacroIds c

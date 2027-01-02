@@ -95,4 +95,4 @@ bigstr = dq dq dq (ndq|dq ndq| dq dq ndq |[\n])* dq dq dq;
 regexplit = '[' ([^\\\]] | backslash .)* ']' ;
 Ignore: ws = [ \t\n\r]+ ;
 Ignore: comment = '#' .* ;
-Ignore: comment1 = '/*' ([^\*]|[\*][^\/]|[\n])* '*/';
+Ignore.nested: comment1 = '/*' '*/' ;

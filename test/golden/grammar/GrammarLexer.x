@@ -9,55 +9,58 @@ import Data.List
 import qualified Data.Map as M
 
  }
-%wrapper "monad"
+%wrapper "monadUserState"
 
 $dq = "
 $ndq = [^\"]
 $backslash = [\\]
 
-tokens :- "tok_Clause_dummy_10" { simple Tk__tok_Clause_dummy_10 }
-          "tok_Grammar_dummy_11" { simple Tk__tok_Grammar_dummy_11 }
-          "tok_IdList_dummy_9" { simple Tk__tok_IdList_dummy_9 }
-          "tok_Name_dummy_8" { simple Tk__tok_Name_dummy_8 }
-          "tok_Option_dummy_7" { simple Tk__tok_Option_dummy_7 }
-          "tok_OptionList_dummy_6" { simple Tk__tok_OptionList_dummy_6 }
-          "tok_Rule_dummy_5" { simple Tk__tok_Rule_dummy_5 }
-          "tok_RuleList_dummy_4" { simple Tk__tok_RuleList_dummy_4 }
-          "tok_StrLit_dummy_3" { simple Tk__tok_StrLit_dummy_3 }
-          "~" { simple Tk__tok__tilde__14 }
-          "|" { simple Tk__tok__pipe__11 }
-          "imports" { simple Tk__tok_imports_2 }
-          "grammar" { simple Tk__tok_grammar_0 }
-          "@symmacro" { simple Tk__tok__symbol_symmacro_9 }
-          "@shortcuts" { simple Tk__tok__symbol_shortcuts_6 }
-          "?" { simple Tk__tok__symbol__16 }
-          "=" { simple Tk__tok__eql__3 }
-          ";" { simple Tk__tok__semi__1 }
-          ":" { simple Tk__tok__colon__4 }
-          "." { simple Tk__tok__dot__5 }
-          "," { simple Tk__tok__coma__10 }
-          "+" { simple Tk__tok__plus__15 }
-          "*" { simple Tk__tok__star__13 }
-          ")" { simple Tk__tok__rparen__8 }
-          "(" { simple Tk__tok__lparen__7 }
-          "!" { simple Tk__tok__exclamation__12 }
-          ("/*"  ([^\*]| [\*]  [^\/]| [\n])*  "*/") ;
-          ("#"  .*) ;
-          ([\ \t\n\r]+) ;
-          ("["  ([^\\\]]| $backslash  .)*  "]") { simple1 $  Tk__regexplit . (id) }
-          ($dq  $dq  $dq  ($ndq| $dq  $ndq| $dq  $dq  $ndq| [\n])*  $dq  $dq  $dq) { simple1 $  Tk__bigstr . (id) }
-          ("'"  ([^\\']| $backslash  .)*  "'") { simple1 $  Tk__str . (id) }
-          ([a-zA-Z]  [A-Za-z0-9_]*) { simple1 $  Tk__id . (id) }
-          ("$"  "Name"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Name . ((tail . dropWhile (/= ':'))) }
-          ("$"  "StrLit"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_StrLit . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Clause"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Clause . ((tail . dropWhile (/= ':'))) }
-          ("$"  "IdList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_IdList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Option"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Option . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptionList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptionList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Rule"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Rule . ((tail . dropWhile (/= ':'))) }
-          ("$"  "RuleList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_RuleList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Grammar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Grammar . ((tail . dropWhile (/= ':'))) }
-          . { rtkError }
+tokens :- <0> "tok_Clause_dummy_10" { simple Tk__tok_Clause_dummy_10 }
+          <0> "tok_Grammar_dummy_11" { simple Tk__tok_Grammar_dummy_11 }
+          <0> "tok_IdList_dummy_9" { simple Tk__tok_IdList_dummy_9 }
+          <0> "tok_Name_dummy_8" { simple Tk__tok_Name_dummy_8 }
+          <0> "tok_Option_dummy_7" { simple Tk__tok_Option_dummy_7 }
+          <0> "tok_OptionList_dummy_6" { simple Tk__tok_OptionList_dummy_6 }
+          <0> "tok_Rule_dummy_5" { simple Tk__tok_Rule_dummy_5 }
+          <0> "tok_RuleList_dummy_4" { simple Tk__tok_RuleList_dummy_4 }
+          <0> "tok_StrLit_dummy_3" { simple Tk__tok_StrLit_dummy_3 }
+          <0> "~" { simple Tk__tok__tilde__14 }
+          <0> "|" { simple Tk__tok__pipe__11 }
+          <0> "imports" { simple Tk__tok_imports_2 }
+          <0> "grammar" { simple Tk__tok_grammar_0 }
+          <0> "@symmacro" { simple Tk__tok__symbol_symmacro_9 }
+          <0> "@shortcuts" { simple Tk__tok__symbol_shortcuts_6 }
+          <0> "?" { simple Tk__tok__symbol__16 }
+          <0> "=" { simple Tk__tok__eql__3 }
+          <0> ";" { simple Tk__tok__semi__1 }
+          <0> ":" { simple Tk__tok__colon__4 }
+          <0> "." { simple Tk__tok__dot__5 }
+          <0> "," { simple Tk__tok__coma__10 }
+          <0> "+" { simple Tk__tok__plus__15 }
+          <0> "*" { simple Tk__tok__star__13 }
+          <0> ")" { simple Tk__tok__rparen__8 }
+          <0> "(" { simple Tk__tok__lparen__7 }
+          <0> "!" { simple Tk__tok__exclamation__12 }
+          <0> "/*" { rtkOpenComment rtkNested_comment1 }
+          <rtkNested_comment1> "/*" { rtkOpenComment rtkNested_comment1 }
+          <rtkNested_comment1> "*/" { rtkCloseComment }
+          <rtkNested_comment1> (. | [\n]) ;
+          <0> ("#"  .*) ;
+          <0> ([\ \t\n\r]+) ;
+          <0> ("["  ([^\\\]]| $backslash  .)*  "]") { simple1 $  Tk__regexplit . (id) }
+          <0> ($dq  $dq  $dq  ($ndq| $dq  $ndq| $dq  $dq  $ndq| [\n])*  $dq  $dq  $dq) { simple1 $  Tk__bigstr . (id) }
+          <0> ("'"  ([^\\']| $backslash  .)*  "'") { simple1 $  Tk__str . (id) }
+          <0> ([a-zA-Z]  [A-Za-z0-9_]*) { simple1 $  Tk__id . (id) }
+          <0> ("$"  "Name"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Name . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "StrLit"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_StrLit . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Clause"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Clause . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "IdList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_IdList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Option"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Option . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptionList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptionList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Rule"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Rule . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "RuleList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_RuleList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Grammar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Grammar . ((tail . dropWhile (/= ':'))) }
+          <0> . { rtkError }
 
 {
 data Token = EndOfFile |
@@ -102,6 +105,34 @@ data Token = EndOfFile |
              Tk__qq_Grammar String
              deriving (Show)
 
+data AlexUserState = RtkOutside | RtkInside !AlexPosn !Int
+
+alexInitUserState = RtkOutside
+
+rtkOpenComment code input@(pos, _, _, _) len = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> alexSetUserState (RtkInside pos 1)
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth + 1))
+  alexSetStartCode code
+  skip input len
+
+rtkCloseComment input len = do
+  state <- alexGetUserState
+  case state of
+    RtkInside _ 1 -> alexSetUserState RtkOutside >> alexSetStartCode 0
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth - 1))
+    RtkOutside -> alexError "unexpected comment terminator"
+  skip input len
+
+rtkCheckCommentEnd = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> return ()
+    RtkInside (AlexPn _ l c) _ ->
+      alexError (show l ++ ":" ++ show c ++ ":lexical error: unterminated nested comment")
+
+
 -- AlexPosn is defined by the alex wrapper, so the Data instance (required by
 -- the parser's RtkPos position type) can only be attached via standalone
 -- deriving - the same solution as the hand-written Lexer.x
@@ -112,6 +143,7 @@ data PosToken = PosToken { ptPos :: AlexPosn, ptToken :: Token }
                 deriving (Show)
 
 alexEOF = do
+  rtkCheckCommentEnd
   (pos, _, _, _) <- alexGetInput
   return $ PosToken pos EndOfFile
 

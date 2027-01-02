@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `Ignore.nested` accepts a pair of literal delimiters for nested block
+  comments (#25). RTK's own generated lexer and reference lexer both
+  handle nested `/* ... */` and report unclosed comments at the opener.
 - Generated parsers and quasiquoters can share a custom token filter via
   `--token-filter=MODULE`. Use `--layout=of` or a comma-separated list of
   keywords to accept indented blocks alongside explicit braces (#95).

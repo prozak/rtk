@@ -1004,6 +1004,7 @@ testCtorLabelFrontEndEquality = TestCase $ do
 selfHostedFrontEndTests :: Test
 selfHostedFrontEndTests = TestList
     [ TestLabel "grammar line endings" testGrammarLineEndings
+    , TestLabel "nested comments" testNestedComments
     , TestLabel "imports block" testImportsBlock
     , TestLabel "parse errors carry a structured position" $ TestCase $
         -- ';' missing after the grammar declaration. The generated parser
@@ -1079,6 +1080,43 @@ testImportsBlock = TestList $
     imports = "import Data.List\nimport Data.Maybe"
     single = header ++ block imports ++ "\nS = 'x' ;"
     adjacent = header ++ block "import Data.List" ++ "\n  " ++ block "import Data.Maybe" ++ "\nS = 'x' ;"
+
+testNestedComments :: Test
+testNestedComments = TestList
+    [ TestLabel "both lexers skip the same spans" $ TestList
+        [ TestLabel label $ TestCase $ do
+            let src = "grammar 'Test';\n" ++ comment ++ "S = '/*';"
+            h <- either (assertFailure . show) pure (parseGrammarSource src)
+            g <- either (assertFailure . show) pure (parseGrammarSourceGenerated src)
+            assertEqual "only the literal survives" [gpLit "/*"] (map ruleClause (grammarRules g))
+            assertEqual "reference tree" h g
+            assertEqual "all node positions" (positionsOf h) (positionsOf g)
+            assertEqual "next rule" [Just pos] (map rulePos (grammarRules g))
+        | (label, comment, pos) <-
+            [ ("adjacent comments", "/**//***/", SourcePos 2 10)
+            , ("inner opener after slash", "/*//**/*/", SourcePos 2 10)
+            , ("comment text beats tokens", "/* # ' */", SourcePos 2 10)
+            , ("multiline", "/* a\r\n /* b */\n */\t", SourcePos 4 9)
+            , ("deep nesting", concat (replicate 1000 "/*" ++ replicate 1000 "*/"), SourcePos 2 4001)
+            , ("line comment", "# /*\n", SourcePos 3 1) ] ]
+    , TestLabel "unterminated comments point to the outer opener" $ TestList
+        [ TestCase $ do
+            let src = "grammar 'Test'; S = 'a';\n  " ++ suffix
+            expectDiagnostic "unterminated comment" (parseGrammarSourceGenerated src) $ \d -> do
+                assertEqual "outer opener" (Just (SourcePos 2 3)) (diagPos d)
+                assertBool "specific failure" ("unterminated nested comment" `isInfixOf` diagMessage d)
+                assertEqual "same diagnostic" (Left d) (parseGrammarSource src)
+        | suffix <- ["/*", "/* /*", "/* /* */", "/**"] ]
+    , TestLabel "nested delimiters in the compiled quoter" $ TestCase $
+        assertEqual "comment inside repetition" [clause| X+ |] [clause| X /* /* */ */ + |]
+    , TestLabel "invalid delimiter declarations" $ TestList
+        [ TestCase $ do
+            let src = "grammar 'X'; S = 'a';\nIgnore.nested: c = " ++ body ++ " ;"
+            expectDiagnostic body (normalizeGrammarSource src >>= artifactsFor) $ \d -> do
+                assertEqual "delimiter position" (Just (SourcePos 2 20)) (diagPos d)
+                assertBool "nested rule error" ("Ignore.nested" `isInfixOf` diagMessage d)
+        | body <- ["'/*'", "'a' 'a'", "'' 'b'", "'x' [a-z]", "'a' 'b' 'c'"] ]
+    ]
 
 -- Keep the input in memory so the host cannot translate CRLF to LF.
 -- The first line ends outside a comment, the second inside one.

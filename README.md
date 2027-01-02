@@ -193,6 +193,24 @@ Int:    num = [0-9]+ ;
 Ignore: ws  = [ \t\n]+ ;
 ```
 
+### Nested comments
+
+Use `Ignore.nested` to skip a block comment that can contain another
+comment of the same kind. The two literals specify the opening and
+closing delimiters. For example, RTK uses the first form in its own
+[grammar](test-grammars/grammar.pg).
+
+```text
+Ignore.nested: comment = '/*' '*/' ;
+Ignore.nested: other = '{-' '-}' ;
+```
+
+Each pair must contain distinct, nonempty literals. Inside a comment
+only its own delimiters are active. For example, `/* {- */` is complete.
+If the file ends before the outer comment closes, the lexer reports its
+opening line and column. Use an ordinary `Ignore:` rule for languages
+where comments end at the first closing delimiter.
+
 ### Named constructors
 
 By default the constructor generated for an alternative is positional
