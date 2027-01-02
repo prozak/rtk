@@ -29,6 +29,7 @@ module Debug
     , detectLeftRecursion
     , suggestGrammarShortcuts
     , showExpandedRule
+    , tryShowExpandedRule
 
     -- * Performance profiling
     , timed
@@ -45,19 +46,21 @@ import qualified GrammarLexer as GL
 import qualified GrammarParser as GP
 import qualified Lexer as L
 import Syntax
-import Grammar (clauseRefs, normalRules, sourceRuleName)
+import Grammar (clauseRefs, literalTokenText, normalRules, sourceRuleName)
+import GenAST (isAntiConstructor)
+import System.IO (hPutStrLn, stderr)
 import DebugOptions
 import Diagnostics (showSourcePos)
 import Frontend (grammarName, grammarRules, rulePos, ruleName, ruleTypeName)
 import Text.Show.Pretty (ppShow)
-import Control.Monad (when)
+import Control.Monad (unless, void, when)
 import Data.Char (toLower)
 import Data.Data (Data, gmapQ)
 import Data.Time.Clock (getCurrentTime, diffUTCTime, UTCTime)
-import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.List (intercalate, isInfixOf, mapAccumL, nub, (\\))
 import qualified Data.Map as M
 import qualified Data.Set as S
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Control.Exception (evaluate)
 
 import qualified System.Console.ANSI as ANSI
@@ -433,23 +436,35 @@ showLexicalRule _ (LexicalRule dtype _ name _) =
 showLexicalRule _ (MacroRule name _) =
     putStrLn $ "  - " ++ name ++ " [MACRO]"
 
--- | Show rule dependency graph
+-- The start wrapper shares the start rule's name. Remove its marked
+-- alternatives before combining productions. Keep real paths through
+-- generated covers, list elements and nested clauses.
+parserRules :: NormalGrammar -> M.Map ID [SyntaxTopClause]
+parserRules grammar = M.fromListWith (flip (++))
+    [(name, [body]) | SyntaxRule name raw <- normalRules (getSyntaxRuleGroups grammar)
+                    , let body = ordinary raw, body /= STAltOfSeq []]
+  where
+    starts = getRuleToStartInfo (getGrammarInfo grammar)
+    ordinary (STAltOfSeq alts) = STAltOfSeq (filter keep alts)
+    ordinary c = c
+    keep (STSeq _ [SSIgnore l, SSId t, SSIgnore r])
+        | l == r && M.lookup t starts == Just l = False
+    keep (STSeq k _) = not (isAntiConstructor k)
+
+dependencies :: [SyntaxTopClause] -> [ID]
+dependencies = nub . concatMap clauseRefs
+
 printRuleGraph :: DebugOptions -> NormalGrammar -> IO ()
 printRuleGraph opts grammar = do
     debugSection opts "RULE DEPENDENCY GRAPH"
-
-    let sRuleGroups = getSyntaxRuleGroups grammar
-        deps = buildDependencyMap sRuleGroups
-
-    putStrLn "Rule -> Dependencies:"
-    mapM_ (showDependency opts) (M.toList deps)
-
--- | Build dependency map
-buildDependencyMap :: [SyntaxRuleGroup] -> M.Map String [String]
-buildDependencyMap groups = M.fromList $ map buildForGroup groups
-  where
-    buildForGroup grp = (getSDataTypeName grp, extractDeps grp)
-    extractDeps grp = nub $ concatMap (clauseRefs . getSClause) (getSRules grp)
+    let source = S.fromList (getSourceRuleNames (getGrammarInfo grammar))
+        deps = M.map dependencies (parserRules grammar)
+        (declared, generated) = M.partitionWithKey (\n _ -> S.member n source) deps
+    debugSubSection opts "Source syntax rules"
+    mapM_ (showDependency opts) (M.toList declared)
+    unless (M.null generated) $ do
+        debugSubSection opts "Generated syntax rules"
+        mapM_ (showDependency opts) (M.toList generated)
 
 -- | Show a single dependency
 showDependency :: DebugOptions -> (String, [String]) -> IO ()
@@ -533,19 +548,15 @@ findUnusedRules :: DebugOptions -> NormalGrammar -> IO ()
 findUnusedRules opts grammar = do
     debugSection opts "UNUSED RULES"
 
-    let sRuleGroups = getSyntaxRuleGroups grammar
-        info = getGrammarInfo grammar
-        startRule = getStartRuleName info
-        allRules = M.fromList $ map (\g -> (getSDataTypeName g, g)) sRuleGroups
-        deps = buildDependencyMap sRuleGroups
+    let info = getGrammarInfo grammar
+        deps = M.map dependencies (parserRules grammar)
+        -- Happy enters the first nonterminal. For a typed start that can
+        -- be a synthesized cover. Alias starts have no wrapper.
+        root = getSRuleName <$> listToMaybe (normalRules (getSyntaxRuleGroups grammar))
+        reachable = maybe S.empty (\start -> findReachable start deps) root
+        unused = filter (`S.notMember` reachable) (getSourceRuleNames info)
 
-        reachable = case startRule of
-            Just start -> findReachable start deps
-            Nothing -> S.empty
-
-        allRuleNames = M.keysSet allRules
-        unused = S.toList $ allRuleNames `S.difference` reachable
-
+    putStrLn "  Reachability excludes quasiquote entry points."
     if null unused
         then putStrLn "  All rules are reachable from start rule."
         else do
@@ -613,28 +624,55 @@ suggestGrammarShortcuts opts grammar = do
 countFrequencies :: Eq a => [a] -> [(a, Int)]
 countFrequencies xs = map (\x -> (x, length $ filter (== x) xs)) (nub xs)
 
--- | Expand a rule by inlining all references
+-- | Expand each reachable syntax rule once, even for mutually recursive
+-- grammars and diamonds. Lexical symbols stay in their parent production.
 showExpandedRule :: DebugOptions -> NormalGrammar -> String -> IO ()
-showExpandedRule opts grammar targetRule = do
-    debugSection opts $ "EXPANDED RULE: " ++ targetRule
+showExpandedRule opts grammar = void . tryShowExpandedRule opts grammar
 
-    let sRuleGroups = getSyntaxRuleGroups grammar
-        maybeGroup = lookup targetRule $ map (\g -> (getSDataTypeName g, g)) sRuleGroups
-
-    case maybeGroup of
-        Nothing -> putStrLn $ "  Rule '" ++ targetRule ++ "' not found."
-        Just grp -> do
-            putStrLn $ "  Type: " ++ getSDataTypeName grp
-            putStrLn $ "  Rules: " ++ show (length $ getSRules grp)
-            putStrLn ""
-            mapM_ (printExpandedSyntaxRule opts) (getSRules grp)
-
--- | Show an expanded syntax rule
-printExpandedSyntaxRule :: DebugOptions -> SyntaxRule -> IO ()
-printExpandedSyntaxRule _ (SyntaxRule name clause) = do
-    putStrLn $ "  " ++ name ++ ":"
-    putStrLn $ ppShow clause
-    putStrLn ""
+-- | Report lookup failure to the CLI before generating any files.
+tryShowExpandedRule :: DebugOptions -> NormalGrammar -> String -> IO Bool
+tryShowExpandedRule opts grammar target = case roots of
+    [] -> do
+        let suggestions = take 5 $ nearMatches target (M.keys rules ++ M.keys groups)
+        hPutStrLn stderr $ "rtk: unknown syntax rule or type '" ++ target ++ "'."
+            ++ if null suggestions then " Use --list-rules to see available names."
+               else " Near matches: " ++ intercalate ", " suggestions
+        return False
+    _ -> do
+        debugSection opts $ "EXPANDED RULE: " ++ target
+        when (M.member target groups) $
+            putStrLn $ "  Type " ++ target ++ " includes: " ++ intercalate ", " roots
+        mapM_ putStrLn (concat (snd (mapAccumL (visit 1) S.empty roots)))
+        return True
+  where
+    rules = parserRules grammar
+    declared = getSourceRuleNames (getGrammarInfo grammar)
+    source = S.fromList declared
+    ruleTypes = M.fromList [(getSRuleName r, ty) | SyntaxRuleGroup ty rs <- getSyntaxRuleGroups grammar, r <- rs]
+    groups = M.fromListWith (flip (++))
+        [(ty, [n]) | n <- declared, Just ty <- [M.lookup n ruleTypes]]
+    literals = M.fromList [(n, show s) | LexicalRule "Keyword" _ n c <- getLexicalRules grammar,
+                                       Just s <- [literalTokenText c]]
+    roots = M.findWithDefault [target | M.member target rules] target groups
+    visit depth seen name
+        | S.member name seen = (seen, [indent ++ "[back-reference to " ++ name ++ "]"])
+        | otherwise =
+            let bodies = M.findWithDefault [] name rules
+                children = filter (`M.member` rules) (dependencies bodies)
+                (seen', subtrees) = mapAccumL (visit (depth + 1)) (S.insert name seen) children
+                origin = if S.member name source then "" else "[generated] "
+                line = indent ++ origin ++ name ++ " = " ++ intercalate " | " (map render bodies)
+            in (seen', line : concat subtrees)
+      where indent = replicate (2 * depth) ' '
+    render (STAltOfSeq alts) = intercalate " | " (map alternative alts)
+    render (STOpt c) = symbol c ++ "?"
+    render (STMany op c sep) = symbol c ++ suffix ++ maybe "" ((" ~ " ++) . symbol) sep
+      where suffix = if op == STStar then "*" else "+"
+    alternative (STSeq _ []) = "<empty>"
+    alternative (STSeq _ cs) = unwords (map symbol cs)
+    symbol (SSId n) = n
+    symbol (SSLifted n) = ',' : n
+    symbol (SSIgnore n) = M.findWithDefault ('!' : n) n literals
 
 -------------------------------------------------------------------------------
 -- Performance profiling

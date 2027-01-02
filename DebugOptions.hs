@@ -207,7 +207,7 @@ debugOptionsParser = DebugOptions
        <> help "Analyze potential parser conflicts" )
     <*> switch
         ( long "show-rule-graph"
-       <> help "Show dependency graph between rules" )
+       <> help "Show dependencies by syntax rule, with generated rules listed separately" )
     <*> switch
         ( long "list-rules"
        <> help "List all rule names by category" )
@@ -228,7 +228,7 @@ debugOptionsParser = DebugOptions
        <> help "Run validation checks without generating output" )
     <*> switch
         ( long "unused-rules"
-       <> help "Find rules that are defined but never referenced" )
+       <> help "Find source syntax rules unreachable from the parser start, excluding quote entry points" )
     <*> switch
         ( long "check-left-recursion"
        <> help "Detect left-recursive rules" )
@@ -238,7 +238,7 @@ debugOptionsParser = DebugOptions
     <*> optional (strOption
         ( long "expand-rule"
        <> metavar "RULENAME"
-       <> help "Show fully expanded form of a rule" ))
+       <> help "Expand a syntax rule or type group once per rule, with back-references" ))
 
     -- Output format
     <*> switch

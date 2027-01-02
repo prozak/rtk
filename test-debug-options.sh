@@ -212,6 +212,60 @@ check_separator "defined separator" "Items = Item* ~ Sep ; Sep = ',' ;" Sep "No 
 check_separator "literal separator" "Items = Item+ ~ ',' ;" 'tok_[^, ]+' "No undefined references."
 
 test_option "--unused-rules" "--unused-rules" "UNUSED RULES"
+
+# A direct reference to Entry must not pull in every rule of type Node.
+# A reference to the synthesized Extra cover must reach Member, however.
+check_rule_analysis() {
+    local dir="$1" pg="$1/graph.pg" report="$1/report"
+    cat > "$pg" <<'GRAMMAR'
+grammar 'Analysis';
+Root = Entry Extra ;
+Node: Entry = ,Live ;
+Node: Spare = Target ;
+Node: Live = atom | '(' ,Entry ')' ;
+Extra: Member = atom ;
+Target = atom ;
+atom = [a-z]+ ;
+GRAMMAR
+    $RTK_EXEC "$pg" "$dir/out" --show-rule-graph --unused-rules --expand-rule Node >"$report" || return 1
+    grep -Fxq '  Root -> Entry, Extra' "$report" &&
+        grep -Fxq '  Entry -> Live' "$report" &&
+        grep -Fxq '  Spare -> Target' "$report" &&
+        grep -Fxq -- '-- Generated syntax rules' "$report" &&
+        grep -Fxq '  Extra -> Member' "$report" &&
+        grep -Fq 'Found 2 unused rules' "$report" &&
+        grep -Fxq '    - Spare' "$report" &&
+        grep -Fxq '    - Target' "$report" &&
+        grep -Fq 'Type Node includes: Entry, Spare, Live' "$report" &&
+        grep -Fq '[back-reference to Entry]' "$report" &&
+        [ "$(grep -c ' Entry = ' "$report")" -eq 1 ] || return 1
+
+    # The default start also has a generated wrapper for Label. Its only
+    # member Note is unreachable, while both Shape alternatives are live.
+    $RTK_EXEC test-grammars/i14.pg "$dir/out" --unused-rules >"$dir/i14" &&
+        grep -Fq 'Found 1 unused rule' "$dir/i14" &&
+        grep -Fxq '    - Note' "$dir/i14" || return 1
+    # A list start goes through an element proxy and has no quote wrapper.
+    $RTK_EXEC test-grammars/debug-test.pg "$dir/out" --unused-rules >"$dir/list" &&
+        grep -Fq 'Found 2 unused rules' "$dir/list" &&
+        grep -Fxq '    - UnusedRule1' "$dir/list" &&
+        grep -Fxq '    - UnusedRule2' "$dir/list" || return 1
+
+    $RTK_EXEC "$GRAMMAR" "$dir/missing" --expand-rule clause3 >"$dir/stdout" 2>"$dir/stderr"
+    [ "$?" -eq 1 ] && [ ! -e "$dir/missing" ] &&
+        grep -Fq "unknown syntax rule or type 'clause3'" "$dir/stderr" &&
+        grep -Fq 'Clause3' "$dir/stderr"
+}
+echo -n "Testing shared types, generated rules and ordinary reachability... "
+if analysis_dir=$(mktemp -d "$OUT_DIR/analysis.XXXXXX") && check_rule_analysis "$analysis_dir"; then
+    echo -e "${GREEN}PASS${NC}"
+    ((passed++))
+else
+    echo -e "${RED}FAIL${NC} - Inspect $analysis_dir"
+    ((failed++))
+fi
+test_option_multi "--expand-rule=Clause3" "--expand-rule=Clause3" \
+    "Clause3 = " ",Clause4" "[back-reference to Clause3]"
 test_option "--check-left-recursion" "--check-left-recursion" "LEFT RECURSION"
 test_option "--suggest-shortcuts" "--suggest-shortcuts" "SHORTCUT SUGGESTIONS"
 echo ""
