@@ -28,6 +28,7 @@ case "${1:-}" in
         run_test "Base Grammar Test" make test-grammar
         run_test "Grammar Rewrite" make test-grammar-rewrite
         run_test "Layout and Token Filters" make test-layout
+        run_test "Haskell Token Kinds" make test-haskell-tokens
         run_test "Java QQ Tests" make test-java-qq
         run_test "Java QQ Rewrite Recipe" make test-java-rewrite
         run_test "BPF to Rust Rewrites" make test-bpf-rewrite

@@ -8,9 +8,6 @@ import Data.Data (Data)
  }
 %wrapper "monad"
 
-@decimal = ([0-9]+)
-@octal = ([0-7]+)
-@hexadecimal = ([0-9A-Fa-f]+)
 
 tokens :- "tok_AType_dummy_111" { simple Tk__tok_AType_dummy_111 }
           "tok_ATypeList_dummy_110" { simple Tk__tok_ATypeList_dummy_110 }
@@ -112,17 +109,14 @@ tokens :- "tok_AType_dummy_111" { simple Tk__tok_AType_dummy_111 }
           ("{-"  (.| [\n])*  "-}") { simple1 $  Tk__ncomment . (id) }
           ("--"  .*  [\n]) ;
           ([\ \t\n]) { simple1 $  Tk__whitespace . (id) }
-          (@decimal| ("0o"| "0O")  @octal| ("0x"| "0X")  @hexadecimal) { simple1 $  Tk__integer . (id) }
-          ([0-9A-Fa-f]+) { simple1 $  Tk__hexadecimal . (id) }
-          ([0-7]+) { simple1 $  Tk__octal . (id) }
-          ([0-9]+) { simple1 $  Tk__decimal . (id) }
+          ([0-9]+| ("0o"| "0O")  [0-7]+| ("0x"| "0X")  [0-9A-Fa-f]+) { simple1 $  Tk__integer . (id) }
           ("$"  "QOp"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QOp . ((tail . dropWhile (/= ':'))) }
           ("$"  "Op"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Op . ((tail . dropWhile (/= ':'))) }
           ("$"  "TyCls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCls . ((tail . dropWhile (/= ':'))) }
           ("$"  "ModId"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ModId . ((tail . dropWhile (/= ':'))) }
           ("$"  "TyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCon . ((tail . dropWhile (/= ':'))) }
           ("$"  "TyVar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVar . ((tail . dropWhile (/= ':'))) }
-          ([a-zA-Z_]  [a-zA-Z_0-9]*) { simple1 $  Tk__varid . (id) }
+          ([a-z_]  [a-zA-Z_0-9]*) { simple1 $  Tk__varid . (id) }
           ([A-Z]  [a-zA-Z_0-9]*) { simple1 $  Tk__conid . (id) }
           ("$"  "TyVars"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVars . ((tail . dropWhile (/= ':'))) }
           ("$"  "SimpleType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_SimpleType . ((tail . dropWhile (/= ':'))) }
@@ -291,9 +285,6 @@ data Token = EndOfFile |
              Tk__ncomment String |
              Tk__whitespace String |
              Tk__integer String |
-             Tk__hexadecimal String |
-             Tk__octal String |
-             Tk__decimal String |
              Tk__qq_QOp String |
              Tk__qq_Op String |
              Tk__qq_TyCls String |

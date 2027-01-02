@@ -23,6 +23,7 @@ help:
 	@echo "Use 'test' target to run the cabal test suites (unit + golden)"
 	@echo "Use 'test-grammar-rewrite' to watch RTK repair its own grammar"
 	@echo "Use 'test-layout' to check offside parsing and custom token filters"
+	@echo "Use 'test-haskell-tokens' to check Haskell token kinds"
 	@echo "Use 'accept-golden' target to refresh golden snapshots after generator changes"
 	@echo "Use 'test-lex-java' target to check exact Java token streams against goldens"
 	@echo "Use 'accept-lex-java' target to refresh the Java token goldens after a lexer change"
@@ -181,6 +182,13 @@ $(eval $(call make-test-rule,java-simple,JavaSimple,test-grammars/Simple.java))
 $(eval $(call make-test-rule,sandbox,Sandbox,test-grammars/test.sandbox))
 $(eval $(call make-test-rule,haskell,Haskell,Normalize.hs))
 $(eval $(call make-test-rule,p,P,expr.p))
+
+.PHONY: test-haskell-tokens
+test-haskell-tokens: build test-out/HaskellLexer.hs
+	$(MKDIR_P) test-out/haskell-tokens
+	cabal exec -- ghc --make -i -itest-out -outputdir test-out/haskell-tokens test/haskell/Tokens.hs -o test-out/haskell-tokens/check
+	test-out/haskell-tokens/check
+
 
 # Additional Java tests using the Java grammar (java.pg) - all share java-main runner
 $(eval $(call make-shared-test-rule,java-minimal,java,Java,test-grammars/java/test-minimal.java))
