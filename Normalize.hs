@@ -177,12 +177,20 @@ addRuleWithQQ tdName ruleName0 clause0 = do
           Just _ -> addRule tdName ruleName0 clause0
           Nothing -> qqAdd altseqs
     STMany opType (SSId rule) mcl -> do
-                -- For list rules, look up the actual type data name for the element rule
-                -- This handles cases where the element rule has a shared type (e.g., Expression : AddExpr)
-                typeMap <- use ruleToTypeName
-                let elemTypeName = M.findWithDefault rule rule typeMap
-                newRule <- addListProxyRule elemTypeName rule ruleName0
-                addRule tdName ruleName0 $ STMany opType (SSId newRule) mcl
+      -- A list splice needs a real element type. Source rules (including
+      -- type covers) are in the map, and extracted groups name their own
+      -- type. Leave an unresolved reference for GenAST to diagnose. Making
+      -- a proxy for it would invent a type and hide the missing rule.
+      typeMap <- use ruleToTypeName
+      proxies <- use proxyRuleNames
+      case M.lookup rule typeMap of
+        Just ty -> addList ty
+        Nothing | S.member rule proxies -> addList rule
+                | otherwise -> addRule tdName ruleName0 clause0
+      where
+        addList ty = do
+          proxy <- addListProxyRule ty rule ruleName0
+          addRule tdName ruleName0 $ STMany opType (SSId proxy) mcl
     _ -> addRule tdName ruleName0 clause0
   where qqAdd altseqs = do
           -- The QQ machinery (lexical rule, anti rule) is created at the first

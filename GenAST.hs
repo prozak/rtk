@@ -17,6 +17,7 @@ import Syntax
 import Diagnostics (Diagnostic(..))
 import Text.PrettyPrint
 import Grammar
+import qualified HaskellSource as HS
 import qualified Data.Map as Map
 import qualified Data.List as List
 import Data.Maybe (mapMaybe)
@@ -72,16 +73,28 @@ genAST grammar = do
   where rules_map = rulesMap grammar
 
 genRule :: RulesMap -> (ID, SyntaxTopClause) -> Either Diagnostic Doc
-genRule rmap (type_name, clause) =
-    case clause of
-         s@(STMany _ _ _) -> genType rmap type_name [s]
-         s@(STOpt _)      -> genType rmap type_name [s]
-         (STAltOfSeq sequences)        -> genData rmap type_name sequences
+genRule rmap (name, clause) = case clause of
+    STMany _ (SSId rule) _ -> genListType rmap name rule
+    STMany{} -> Left $ Diagnostic Nothing (Just ("in type '" ++ name ++ "'"))
+        "rtk internal error (GenAST): expected a list element rule after normalization"
+    STOpt cl -> do
+        item <- genSimpleItem rmap name cl
+        return $ text "type" <+> text name <+> text "=" <+> parens (text "Maybe" <+> item)
+    STAltOfSeq sequences -> genData rmap name sequences
 
-genType :: RulesMap -> String -> [SyntaxTopClause] -> Either Diagnostic Doc
-genType rmap name clauses = do
-    items <- mapM (genItem rmap name) clauses
-    return $ text "type" <+> text name <+> text "=" <+> hsep items
+-- Resolve the element rule (often a splice proxy) before building the
+-- declaration. Its Haskell type can differ from the name of the rule.
+genListType :: RulesMap -> ID -> ID -> Either Diagnostic Doc
+genListType rmap name rule = do
+    element <- findRuleDataTypeName rmap name rule
+    lhs <- checkedName name
+    item <- checkedName element
+    return $ text $ HS.renderInline (HS.listAlias lhs item)
+  where
+    checkedName s = case HS.typeName s of
+        Just ty -> Right ty
+        Nothing -> Left $ Diagnostic Nothing (Just ("in type '" ++ name ++ "'"))
+            ("invalid Haskell type constructor '" ++ s ++ "' in list declaration")
 
 needGenereateAlt :: STSeq -> Bool
 needGenereateAlt (STSeq _ seqs) = not $ isClauseSeqLifted seqs
@@ -117,11 +130,6 @@ genConstructor rmap refType (STSeq constructor clauses) = do
     let fields | isAntiConstructor constructor = items
                | otherwise                     = text "RtkPos" : items
     return $ text constructor <+> hsep fields
-
-genItem :: RulesMap -> String -> SyntaxTopClause -> Either Diagnostic Doc
-genItem rmap refType (STMany _ cl _) = brackets <$> genSimpleItem rmap refType cl
-genItem rmap refType (STOpt cl) = (\d -> parens (text "Maybe" <+> d)) <$> genSimpleItem rmap refType cl
-genItem _ _ (STAltOfSeq _) = error "STAltOfSeq not supported in genItem"
 
 genSimpleItem :: RulesMap -> String -> SyntaxSimpleClause -> Either Diagnostic Doc
 genSimpleItem rmap refType (SSId idName) = text <$> findRuleDataTypeName rmap refType idName

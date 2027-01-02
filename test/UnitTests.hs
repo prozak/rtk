@@ -27,6 +27,7 @@ import Diagnostics (Diagnostic (..), SourcePos (..), renderDiagnostic)
 import Frontend (clausePos, grammarImports, grammarRules, ruleClause, ruleFunc, ruleName, rulePos, ruleTypeName)
 import GenPP (PPLayout(..), genPP)
 import GenX (isAlexEscape)
+import GenY (genY)
 import Grammar (isClauseSeqLifted)
 import GrammarParser (Clause)
 import GrammarQQ (clause)
@@ -51,6 +52,7 @@ main = do
         , TestLabel "diagnostics" diagnosticsTests
         , TestLabel "pipeline error handling" errorHandlingTests
         , TestLabel "normalization behavior" normalizationTests
+        , TestLabel "Haskell list declarations" listDeclarationTests
         , TestLabel "named constructors" namedConstructorTests
         , TestLabel "pretty-printer lift cycles" testGroupingCycle
         , TestLabel "discarded text in pretty-printers" testDiscardedText
@@ -107,6 +109,32 @@ testGroupingCycle = TestList
             Right bare -> assertEqual "prefer the longer bare path"
                 (Right bare) (generate "'(' ,E ')' | ")
     | mode <- [PPFlat, PPBlock] ]
+
+-- Exercise the actual Happy output. Both rule resolution and the checked
+-- splices must succeed before a list synonym can be printed.
+listDeclarationTests :: Test
+listDeclarationTests = TestList
+    [ TestLabel label $ TestList
+        [ TestCase $ assertEqual "use the declared type of a forward reference"
+            (Right ["type Values = [Node_12]"])
+            (aliases "Start = Values; Values = Item+ ~ ','; Node_12 : Item = 'x';")
+        , TestCase $ case generate "Values = (A | B)*; A = 'a'; B = 'b';" of
+            Left d -> assertFailure (show d)
+            Right parser -> do
+                assertBool "list of an extracted group" ("type Values = [Rule_" `isInfixOf` parser)
+                assertBool "group keeps its list splice" ("Anti__List_Rule_" `isInfixOf` parser)
+        , invalid "Values = Nope*;" "Values" "unknown rule 'Nope'"
+        , invalid "Values = Node*; Node : num = [0-9]+;" "Values" "which is a type but not a rule"
+        , invalid "wrong : Values = Item*; Item = 'x';" "wrong" "invalid Haskell type constructor 'wrong'"
+        , invalid "Values = Item*; wrong : Item = 'x';" "Values" "invalid Haskell type constructor 'wrong'"
+        ]
+    | (label, parseSrc) <- [("generated", parseGrammarSourceGenerated), ("reference", parseGrammarSource)]
+    , let generate rules = parseSrc ("grammar 'Lists'; " ++ rules) >>= normalizeParsedGrammar >>= genY
+          aliases rules = filter ("type " `isPrefixOf`) . lines <$> generate rules
+          invalid rules owner reason = TestCase $ expectDiagnostic rules (generate rules) $ \d -> do
+              assertEqual "alias context" (Just ("in type '" ++ owner ++ "'")) (diagContext d)
+              assertBool (diagMessage d) (reason `isInfixOf` diagMessage d)
+    ]
 
 -- | Normalize without constructor-name filling, returning the diagnostic on
 -- failure. Used by the error-handling tests.
