@@ -114,9 +114,6 @@ th { L.PosToken _ (L.Tk__th _) }
 ncomment { L.PosToken _ (L.Tk__ncomment _) }
 whitespace { L.PosToken _ (L.Tk__whitespace _) }
 integer { L.PosToken _ (L.Tk__integer _) }
-hexadecimal { L.PosToken _ (L.Tk__hexadecimal _) }
-octal { L.PosToken _ (L.Tk__octal _) }
-decimal { L.PosToken _ (L.Tk__decimal _) }
 qq_QOp { L.PosToken _ (L.Tk__qq_QOp _) }
 qq_Op { L.PosToken _ (L.Tk__qq_Op _) }
 qq_TyCls { L.PosToken _ (L.Tk__qq_TyCls _) }
@@ -733,9 +730,6 @@ showRtkToken (L.Tk__th v) = "th " ++ show v
 showRtkToken (L.Tk__ncomment v) = "ncomment " ++ show v
 showRtkToken (L.Tk__whitespace v) = "whitespace " ++ show v
 showRtkToken (L.Tk__integer v) = "integer " ++ show v
-showRtkToken (L.Tk__hexadecimal v) = "hexadecimal " ++ show v
-showRtkToken (L.Tk__octal v) = "octal " ++ show v
-showRtkToken (L.Tk__decimal v) = "decimal " ++ show v
 showRtkToken (L.Tk__qq_QOp v) = "qq_QOp " ++ show v
 showRtkToken (L.Tk__qq_Op v) = "qq_Op " ++ show v
 showRtkToken (L.Tk__qq_TyCls v) = "qq_TyCls " ++ show v
@@ -850,15 +844,6 @@ tkVal_whitespace t = error ("rtk internal error: token whitespace expected, got 
 tkVal_integer :: L.PosToken -> String
 tkVal_integer (L.PosToken _ (L.Tk__integer v)) = v
 tkVal_integer t = error ("rtk internal error: token integer expected, got " ++ showRtkToken (L.ptToken t))
-tkVal_hexadecimal :: L.PosToken -> String
-tkVal_hexadecimal (L.PosToken _ (L.Tk__hexadecimal v)) = v
-tkVal_hexadecimal t = error ("rtk internal error: token hexadecimal expected, got " ++ showRtkToken (L.ptToken t))
-tkVal_octal :: L.PosToken -> String
-tkVal_octal (L.PosToken _ (L.Tk__octal v)) = v
-tkVal_octal t = error ("rtk internal error: token octal expected, got " ++ showRtkToken (L.ptToken t))
-tkVal_decimal :: L.PosToken -> String
-tkVal_decimal (L.PosToken _ (L.Tk__decimal v)) = v
-tkVal_decimal t = error ("rtk internal error: token decimal expected, got " ++ showRtkToken (L.ptToken t))
 tkVal_qq_QOp :: L.PosToken -> String
 tkVal_qq_QOp (L.PosToken _ (L.Tk__qq_QOp v)) = v
 tkVal_qq_QOp t = error ("rtk internal error: token qq_QOp expected, got " ++ showRtkToken (L.ptToken t))
