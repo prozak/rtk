@@ -37,6 +37,7 @@ main :: IO ()
 main = do
     forM_ [ ("do a\n   b", "do { a ; b }")
           , ("do\n  a # first\n\n  # ignored\n  b\n", "do { a ; b }")
+          , ("do\n  a {- *) {- ignored -} -}\n  (* -} (* nested *) *)\n  b", "do { a ; b }")
           , ("do\n  a;\n  b", "do { a ; b }")
           , ("do\n  where\n    do\n      a\n  b", "do { where { do { a } } ; b }")
           , ("do\n  a\n  where\n    b", "do { a ; where { b } }")
@@ -61,6 +62,7 @@ main = do
           , ("do { a", "1:7:layout error")
           , ("do { a\n     b }", "2:6:unexpected")
           , ("do\n  a\n  %", "3:3:lexical error")
+          , ("do\n  a (* (* *)", "2:5:lexical error: unterminated nested comment")
           ] $ \(src, prefix) -> case parse src of
         Left err | prefix `isPrefixOf` err -> pure ()
         result -> die ("expected " ++ prefix ++ " for " ++ show src ++ ", got " ++ show result)

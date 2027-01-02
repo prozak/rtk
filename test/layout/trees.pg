@@ -10,3 +10,5 @@ Items = Tree+ ~ ';' ;
 ident = [a-z]+ ;
 Ignore: ws = [ \t\n\r]+ ;
 Ignore: comment = '#' .* ;
+Ignore.nested: haskellComment = '{-' '-}' ;
+Ignore.nested: mlComment = '(*' '*)' ;
