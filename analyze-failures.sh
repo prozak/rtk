@@ -62,10 +62,17 @@ declare -A ERROR_PATTERNS=(
 echo -e "${CYAN}Common Error Patterns:${NC}"
 echo ""
 
+# An absent pattern is normal. Keep real grep errors fatal under pipefail.
+grep_reports() {
+    grep -Er --include='*.err' "$@" "$FAILED_DIR" || [ "$?" -eq 1 ]
+}
+
 # Analyze error patterns
+declare -A counts
 for pattern_name in "${!ERROR_PATTERNS[@]}"; do
     pattern="${ERROR_PATTERNS[$pattern_name]}"
-    count=$(grep -Erl "$pattern" "$FAILED_DIR" 2>/dev/null | wc -l)
+    count=$(grep_reports -l -e "$pattern" | wc -l)
+    counts["$pattern_name"]=$count
 
     if [ $count -gt 0 ]; then
         percentage=$((count * 100 / TOTAL_FAILURES))
@@ -78,10 +85,10 @@ echo ""
 # Find most common error messages
 echo -e "${CYAN}Most Common Error Messages:${NC}"
 echo ""
-grep -h "error\|Error\|ERROR" "$FAILED_DIR"/*.err 2>/dev/null | \
+grep_reports -hi -e 'error|unexpected' | \
     sed 's/line [0-9]*/line N/g' | \
     sed 's/column [0-9]*/column N/g' | \
-    sort | uniq -c | sort -rn | head -10 | \
+    sort | uniq -c | sort -rn | sed -n '1,10p' | \
     awk '{$1=$1; printf "  %4d: %s\n", $1, substr($0, index($0,$2))}'
 
 echo ""
@@ -93,14 +100,14 @@ echo ""
 for pattern_name in "Lambda expressions" "Method references" "Enhanced for-loop" "Parse errors"; do
     if [ -n "${ERROR_PATTERNS[$pattern_name]}" ]; then
         pattern="${ERROR_PATTERNS[$pattern_name]}"
-        sample=$(grep -Erl "$pattern" "$FAILED_DIR" 2>/dev/null | head -1)
+        sample=$(grep_reports -l -e "$pattern" | sed -n '1p')
 
         if [ -n "$sample" ]; then
             filename=$(basename "$sample" .err)
             echo -e "${YELLOW}[$pattern_name]${NC} Example: $filename"
 
             # Show first error line
-            grep -E "$pattern|error|Error" "$sample" 2>/dev/null | head -3 | \
+            grep -Em3 -e "$pattern|error|Error" "$sample" | \
                 sed 's/^/    /'
             echo ""
         fi
@@ -116,8 +123,7 @@ echo ""
 # Check for modern Java features
 modern_features=0
 for feature in "Lambda expressions" "Method references" "Enhanced for-loop" "var keyword" "Records" "Sealed classes"; do
-    pattern="${ERROR_PATTERNS[$feature]}"
-    count=$(grep -Erl "$pattern" "$FAILED_DIR" 2>/dev/null | wc -l)
+    count=${counts[$feature]}
     if [ $count -gt 0 ]; then
         modern_features=$((modern_features + count))
     fi
@@ -127,15 +133,15 @@ if [ $modern_features -gt 0 ]; then
     percentage=$((modern_features * 100 / TOTAL_FAILURES))
     echo -e "${YELLOW}• $modern_features failures ($percentage%) are due to modern Java features${NC}"
     echo "  Consider implementing:"
-    [ $(grep -Erl "${ERROR_PATTERNS["Lambda expressions"]}" "$FAILED_DIR" 2>/dev/null | wc -l) -gt 0 ] && echo "    - Lambda expressions (->)"
-    [ $(grep -Erl "${ERROR_PATTERNS["Method references"]}" "$FAILED_DIR" 2>/dev/null | wc -l) -gt 0 ] && echo "    - Method references (::)"
-    [ $(grep -Erl "${ERROR_PATTERNS["Enhanced for-loop"]}" "$FAILED_DIR" 2>/dev/null | wc -l) -gt 0 ] && echo "    - Enhanced for-loop (for-each)"
-    [ $(grep -Erl "${ERROR_PATTERNS["var keyword"]}" "$FAILED_DIR" 2>/dev/null | wc -l) -gt 0 ] && echo "    - var keyword"
+    [ "${counts[Lambda expressions]}" -gt 0 ] && echo "    - Lambda expressions (->)"
+    [ "${counts[Method references]}" -gt 0 ] && echo "    - Method references (::)"
+    [ "${counts[Enhanced for-loop]}" -gt 0 ] && echo "    - Enhanced for-loop (for-each)"
+    [ "${counts[var keyword]}" -gt 0 ] && echo "    - var keyword"
     echo ""
 fi
 
 # Check for parse errors
-parse_errors=$(grep -Erl "parse error|Parse error|syntax error" "$FAILED_DIR" 2>/dev/null | wc -l)
+parse_errors=${counts[Parse errors]}
 if [ $parse_errors -gt 0 ]; then
     percentage=$((parse_errors * 100 / TOTAL_FAILURES))
     echo -e "${YELLOW}• $parse_errors failures ($percentage%) are parse/syntax errors${NC}"
