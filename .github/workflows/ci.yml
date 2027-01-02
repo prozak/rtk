@@ -110,7 +110,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: test-out
-          key: ${{ steps.build.outputs.platform }}-test-out-${{ matrix.suite }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml', '.github/scripts/run-tests.sh') }}
+          key: ${{ steps.build.outputs.platform }}-test-out-${{ matrix.suite }}-${{ hashFiles('*.hs', 'app/*.hs', 'src/**/*.hs', 'test/golden/grammar/**', 'test/golden/haskell/**', 'test/haskell/**', '*.x', '*.y', 'rtk.cabal', 'test-grammars/**', 'makefile', 'rtk.mk', '.github/workflows/ci.yml', '.github/scripts/run-tests.sh') }}
 
       - name: Update timestamps on cached test outputs
         if: steps.test-cache.outputs.cache-hit == 'true'

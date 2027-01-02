@@ -100,11 +100,12 @@ tag. Use `.` for the second argument if this checkout is already at that tag.
 ./test-installed-bootstrap.sh "$release_dir/bin/rtk" /path/to/release-checkout
 ```
 
-The check runs the supplied executable in a fresh temporary directory on
-the tag's `test-grammars/grammar.pg`. It compares `GrammarLexer.x`,
-`GrammarParser.y` and `GrammarQQ.hs` against `test/golden/grammar/` in
-that order. It exits nonzero on the first missing or different file.
-It leaves the checkout untouched and needs no credentials.
+The check runs the supplied executable in a fresh temporary directory.
+It compares the three files generated from `grammar.pg` and the four
+generated from `haskell.pg` with their respective snapshots in
+`test/golden/`. The Haskell check uses `--generate-pp --pp-layout=block`
+to include the printer. The script exits nonzero on the first missing or
+different file. It leaves the checkout untouched and needs no credentials.
 
 After verification, open a PR to bump `rtk.cabal` to the next development
 version, reopen `[Unreleased]` in CHANGELOG.md and update the version in

@@ -64,9 +64,11 @@ normalizeGrammarSource src = parseGrammarSource src >>= normalizeParsedGrammar
 -- grammars get a @\<Name\>PP.hs@ snapshot, so every other grammar sees zero
 -- golden churn. @P@/@Sandbox@ pin the flat layout (task 9a, byte-unchanged);
 -- @Block@ pins the block layout (task 9b) over a small bracket-structured
--- grammar so the indented output is reviewable. Keep this small.
+-- grammar so the indented output is reviewable. HaskellSource uses the
+-- block printer's token stream from the Haskell bootstrap snapshot.
 ppGoldenGrammars :: [(String, PPLayout)]
-ppGoldenGrammars = [("P", PPFlat), ("Sandbox", PPFlat), ("Block", PPBlock)]
+ppGoldenGrammars =
+    [("P", PPFlat), ("Sandbox", PPFlat), ("Block", PPBlock), ("Haskell", PPBlock)]
 
 -- | The files rtk writes for a grammar, as (file name, content) pairs: the
 -- lexer, parser and quasi-quoter for every grammar, plus the pretty-printer

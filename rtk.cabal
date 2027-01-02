@@ -46,23 +46,12 @@ Common warnings
   Default-Language:  Haskell2010
   ghc-options:       -Wall -Wunused-imports -Wunused-top-binds -Wunused-local-binds -Wunused-matches
 
--- The self-hosted front end (the default): the lexer/parser RTK generated
--- from test-grammars/grammar.pg, compiled directly from the checked-in golden
--- snapshot in test/golden/grammar (the bootstrap stage, produced by the
--- previous rtk binary like every self-hosting compiler's stage files).
--- Compiling the snapshot directly means `make accept-golden` keeps the build
--- input of the default front end in sync by construction.
--- GrammarQQ, the generated quasi-quoter, is compiled in beside them
--- (task 8b): generated quasi-quoters need no regex packages anymore, only
--- template-haskell (a GHC boot library), so rtk's own code and tests can
--- quote grammar fragments ([clause| ... |]) against the generated AST.
--- Separate component because generated alex code trips -Wunused-matches
--- (happy output carries its own -w; alex output does not suppress that one),
--- and the snapshot must not be edited to placate the linter.
-Library generated-frontend
+-- Build both checked-in snapshots without invoking rtk. The lexer, parser
+-- and quoter in each snapshot need the same tools and dependencies.
+Common generated
   Import:            warnings
   ghc-options:       -Wno-unused-matches
-  -- GrammarQQ's quote projections (get<Type>) deliberately match only the
+  -- Generated quote projections (get<Type>) deliberately match only the
   -- start wrapper's constructor for their type - the quote pipeline cannot
   -- produce anything else - and generated QQ internals carry no signatures;
   -- the metavariable scanner's local 'rule' shadows the top-level 'rule'
@@ -77,21 +66,27 @@ Library generated-frontend
   -- flag (fatal under -Werror).
   if impl(ghc >= 9.8)
     ghc-options:     -Wno-x-partial
-  Hs-Source-Dirs:    test/golden/grammar
-  Exposed-Modules:
-                     GrammarLexer,
-                     GrammarParser,
-                     GrammarQQ
   Build-Depends:
                      base                 >= 4.17 && < 4.23,
                      array                >= 0.5  && < 0.6,
                      syb                  >= 0.7  && < 0.8,
-                     -- grammar.pg's imports section pulls in Data.Map
                      containers           >= 0.6  && < 0.9,
                      -- the generated quasi-quoter builds TH splices
                      template-haskell     >= 2.19 && < 2.25
   Build-Tool-Depends: happy:happy == 2.2.*, alex:alex == 3.5.*
   Default-Extensions:  DeriveDataTypeable, StandaloneDeriving
+
+-- The default front end and its grammar fragment quoters.
+Library generated-frontend
+  Import:            generated
+  Hs-Source-Dirs:    test/golden/grammar
+  Exposed-Modules:   GrammarLexer, GrammarParser, GrammarQQ
+
+-- Haskell fragments for RTK's own code generators.
+Library generated-haskell
+  Import:            generated
+  Hs-Source-Dirs:    test/golden/haskell
+  Exposed-Modules:   HaskellLexer, HaskellParser, HaskellQQ, HaskellPP
 
 Library
   Import:            warnings
@@ -116,9 +111,10 @@ Library
                      DebugOptions,
                      Debug,
                      Frontend
-  Other-Modules:     GenFilter
+  Other-Modules:     GenFilter, HaskellSource
   Build-Depends:
                      generated-frontend,
+                     generated-haskell,
                      base                 >= 4.17 && < 4.23,
                      array                >= 0.5  && < 0.6,
                      syb                  >= 0.7  && < 0.8,

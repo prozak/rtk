@@ -20,21 +20,31 @@ rtk=$1
 [[ -f $rtk && -x $rtk ]] || fail "not an executable: $rtk"
 [[ -d $2 ]] || fail "invalid checkout: $2"
 checkout=$(cd -- "$2" && pwd -P)
-grammar=$checkout/test-grammars/grammar.pg
-snapshots=$checkout/test/golden/grammar
-[[ -f $grammar ]] || fail "missing grammar: $grammar"
-
 base=$(cd -- "${TMPDIR:-/tmp}" && pwd -P)
 [[ $base/ != "$checkout/"* ]] || fail "set TMPDIR outside the release checkout"
 work=$(mktemp -d "$base/rtk-bootstrap.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-cp "$grammar" grammar.pg
-"$rtk" grammar.pg generated
+check_snapshot() {
+    local grammar=$1 file
+    shift
+    local src="$checkout/test-grammars/$grammar.pg"
+    local snapshots="$checkout/test/golden/$grammar"
+    [[ -f $src ]] || fail "missing grammar: $src"
+    cp "$src" "$grammar.pg"
+    if [[ $grammar == haskell ]]; then
+        "$rtk" --generate-pp --pp-layout=block "$grammar.pg" "$grammar"
+    else
+        "$rtk" "$grammar.pg" "$grammar"
+    fi
 
-for file in GrammarLexer.x GrammarParser.y GrammarQQ.hs; do
-    [[ -f $snapshots/$file ]] || fail "missing snapshot: $snapshots/$file"
-    [[ -f generated/$file ]] || fail "RTK did not generate $file"
-    cmp -s "$snapshots/$file" "generated/$file" || fail "$file differs from $snapshots/$file"
-done
-echo "Installed RTK reproduced all three bootstrap snapshots byte for byte."
+    for file in "$@"; do
+        [[ -f $snapshots/$file ]] || fail "missing snapshot: $snapshots/$file"
+        [[ -f $grammar/$file ]] || fail "RTK did not generate $file"
+        cmp -s "$snapshots/$file" "$grammar/$file" || fail "$file differs from $snapshots/$file"
+    done
+}
+
+check_snapshot grammar GrammarLexer.x GrammarParser.y GrammarQQ.hs
+check_snapshot haskell HaskellLexer.x HaskellParser.y HaskellQQ.hs HaskellPP.hs
+echo "Installed RTK reproduced all seven bootstrap files byte for byte."
