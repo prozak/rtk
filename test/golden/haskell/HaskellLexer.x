@@ -6,182 +6,185 @@ where
 import Data.Data (Data)
 
  }
-%wrapper "monad"
+%wrapper "monadUserState"
 
 
-tokens :- "tok_AType_dummy_111" { simple Tk__tok_AType_dummy_111 }
-          "tok_ATypeList_dummy_110" { simple Tk__tok_ATypeList_dummy_110 }
-          "tok_BType_dummy_109" { simple Tk__tok_BType_dummy_109 }
-          "tok_Body_dummy_108" { simple Tk__tok_Body_dummy_108 }
-          "tok_CName_dummy_107" { simple Tk__tok_CName_dummy_107 }
-          "tok_CNameList_dummy_106" { simple Tk__tok_CNameList_dummy_106 }
-          "tok_Class_dummy_105" { simple Tk__tok_Class_dummy_105 }
-          "tok_ClassList_dummy_104" { simple Tk__tok_ClassList_dummy_104 }
-          "tok_Con_dummy_103" { simple Tk__tok_Con_dummy_103 }
-          "tok_Constr_dummy_102" { simple Tk__tok_Constr_dummy_102 }
-          "tok_Constrs_dummy_101" { simple Tk__tok_Constrs_dummy_101 }
-          "tok_Context_dummy_100" { simple Tk__tok_Context_dummy_100 }
-          "tok_DClass_dummy_99" { simple Tk__tok_DClass_dummy_99 }
-          "tok_DClassList_dummy_98" { simple Tk__tok_DClassList_dummy_98 }
-          "tok_Decl_dummy_97" { simple Tk__tok_Decl_dummy_97 }
-          "tok_DeclList_dummy_96" { simple Tk__tok_DeclList_dummy_96 }
-          "tok_Decls_dummy_95" { simple Tk__tok_Decls_dummy_95 }
-          "tok_Deriving_dummy_94" { simple Tk__tok_Deriving_dummy_94 }
-          "tok_Exp_dummy_93" { simple Tk__tok_Exp_dummy_93 }
-          "tok_ExpI_dummy_92" { simple Tk__tok_ExpI_dummy_92 }
-          "tok_Export_dummy_91" { simple Tk__tok_Export_dummy_91 }
-          "tok_ExportsList_dummy_90" { simple Tk__tok_ExportsList_dummy_90 }
-          "tok_ExportsOpt_dummy_89" { simple Tk__tok_ExportsOpt_dummy_89 }
-          "tok_FieldDecl_dummy_88" { simple Tk__tok_FieldDecl_dummy_88 }
-          "tok_FieldDeclList_dummy_87" { simple Tk__tok_FieldDeclList_dummy_87 }
-          "tok_Fixity_dummy_86" { simple Tk__tok_Fixity_dummy_86 }
-          "tok_FunLhs_dummy_85" { simple Tk__tok_FunLhs_dummy_85 }
-          "tok_GTyCon_dummy_84" { simple Tk__tok_GTyCon_dummy_84 }
-          "tok_Gd_dummy_83" { simple Tk__tok_Gd_dummy_83 }
-          "tok_GdRhs_dummy_82" { simple Tk__tok_GdRhs_dummy_82 }
-          "tok_GenDecl_dummy_81" { simple Tk__tok_GenDecl_dummy_81 }
-          "tok_Haskell_dummy_112" { simple Tk__tok_Haskell_dummy_112 }
-          "tok_ImpDecl_dummy_80" { simple Tk__tok_ImpDecl_dummy_80 }
-          "tok_ImpDeclList_dummy_79" { simple Tk__tok_ImpDeclList_dummy_79 }
-          "tok_Import_dummy_78" { simple Tk__tok_Import_dummy_78 }
-          "tok_ImportList_dummy_77" { simple Tk__tok_ImportList_dummy_77 }
-          "tok_ModId_dummy_76" { simple Tk__tok_ModId_dummy_76 }
-          "tok_ModIdList_dummy_75" { simple Tk__tok_ModIdList_dummy_75 }
-          "tok_Module_dummy_74" { simple Tk__tok_Module_dummy_74 }
-          "tok_Op_dummy_73" { simple Tk__tok_Op_dummy_73 }
-          "tok_Ops_dummy_72" { simple Tk__tok_Ops_dummy_72 }
-          "tok_OptContext_dummy_71" { simple Tk__tok_OptContext_dummy_71 }
-          "tok_OptDeriving_dummy_70" { simple Tk__tok_OptDeriving_dummy_70 }
-          "tok_OptExpTypeSignature_dummy_69" { simple Tk__tok_OptExpTypeSignature_dummy_69 }
-          "tok_OptGdRhs_dummy_68" { simple Tk__tok_OptGdRhs_dummy_68 }
-          "tok_OptImpSpec_dummy_67" { simple Tk__tok_OptImpSpec_dummy_67 }
-          "tok_OptInteger_dummy_66" { simple Tk__tok_OptInteger_dummy_66 }
-          "tok_OptQualified_dummy_65" { simple Tk__tok_OptQualified_dummy_65 }
-          "tok_OptQualifiedAs_dummy_64" { simple Tk__tok_OptQualifiedAs_dummy_64 }
-          "tok_OptWhere_dummy_63" { simple Tk__tok_OptWhere_dummy_63 }
-          "tok_Pat_dummy_62" { simple Tk__tok_Pat_dummy_62 }
-          "tok_QOp_dummy_61" { simple Tk__tok_QOp_dummy_61 }
-          "tok_QTyCls_dummy_60" { simple Tk__tok_QTyCls_dummy_60 }
-          "tok_QTyCon_dummy_59" { simple Tk__tok_QTyCon_dummy_59 }
-          "tok_QVar_dummy_58" { simple Tk__tok_QVar_dummy_58 }
-          "tok_QVarId_dummy_57" { simple Tk__tok_QVarId_dummy_57 }
-          "tok_QVarList_dummy_56" { simple Tk__tok_QVarList_dummy_56 }
-          "tok_Rhs_dummy_55" { simple Tk__tok_Rhs_dummy_55 }
-          "tok_SimpleType_dummy_54" { simple Tk__tok_SimpleType_dummy_54 }
-          "tok_TopDecl_dummy_53" { simple Tk__tok_TopDecl_dummy_53 }
-          "tok_TopDecls_dummy_52" { simple Tk__tok_TopDecls_dummy_52 }
-          "tok_TyCls_dummy_51" { simple Tk__tok_TyCls_dummy_51 }
-          "tok_TyCon_dummy_50" { simple Tk__tok_TyCon_dummy_50 }
-          "tok_TyVar_dummy_49" { simple Tk__tok_TyVar_dummy_49 }
-          "tok_TyVars_dummy_48" { simple Tk__tok_TyVars_dummy_48 }
-          "tok_Type_dummy_47" { simple Tk__tok_Type_dummy_47 }
-          "tok_TypeList_dummy_46" { simple Tk__tok_TypeList_dummy_46 }
-          "tok_Var_dummy_45" { simple Tk__tok_Var_dummy_45 }
-          "tok_Vars_dummy_44" { simple Tk__tok_Vars_dummy_44 }
-          "}" { simple Tk__tok__symbol__8 }
-          "|" { simple Tk__tok__pipe__21 }
-          "{" { simple Tk__tok__symbol__6 }
-          "where" { simple Tk__tok_where_1 }
-          "type" { simple Tk__tok_type_13 }
-          "qualified" { simple Tk__tok_qualified_10 }
-          "module" { simple Tk__tok_module_0 }
-          "infixr" { simple Tk__tok_infixr_19 }
-          "infixl" { simple Tk__tok_infixl_18 }
-          "infix" { simple Tk__tok_infix_20 }
-          "import" { simple Tk__tok_import_12 }
-          "deriving" { simple Tk__tok_deriving_23 }
-          "data" { simple Tk__tok_data_15 }
-          "as" { simple Tk__tok_as_11 }
-          "]" { simple Tk__tok__sq_bkt_r__26 }
-          "[" { simple Tk__tok__sq_bkt_l__25 }
-          "=>" { simple Tk__tok__eql__symbol__16 }
-          "=" { simple Tk__tok__eql__14 }
-          ";" { simple Tk__tok__semi__7 }
-          "::" { simple Tk__tok__colon__colon__17 }
-          ".." { simple Tk__tok__dot__dot__5 }
-          "." { simple Tk__tok__dot__9 }
-          "->" { simple Tk__tok__minus__symbol__24 }
-          "," { simple Tk__tok__coma__3 }
-          ")" { simple Tk__tok__rparen__4 }
-          "(" { simple Tk__tok__lparen__2 }
-          "!" { simple Tk__tok__exclamation__22 }
-          ("$("  ([^\)]| [\n])*  ")") { simple1 $  Tk__th . (id) }
-          ("{-"  (.| [\n])*  "-}") { simple1 $  Tk__ncomment . (id) }
-          ("--"  .*  [\n]) ;
-          ([\ \t\n]) { simple1 $  Tk__whitespace . (id) }
-          ([0-9]+| ("0o"| "0O")  [0-7]+| ("0x"| "0X")  [0-9A-Fa-f]+) { simple1 $  Tk__integer . (id) }
-          ("$"  "QOp"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QOp . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Op"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Op . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TyCls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCls . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ModId"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ModId . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCon . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TyVar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVar . ((tail . dropWhile (/= ':'))) }
-          ([a-z_]  [a-zA-Z_0-9]*) { simple1 $  Tk__varid . (id) }
-          ([A-Z]  [a-zA-Z_0-9]*) { simple1 $  Tk__conid . (id) }
-          ("$"  "TyVars"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVars . ((tail . dropWhile (/= ':'))) }
-          ("$"  "SimpleType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_SimpleType . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TypeList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TypeList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "GTyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GTyCon . ((tail . dropWhile (/= ':'))) }
-          ("$"  "AType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_AType . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ATypeList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ATypeList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "BType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_BType . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Type"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Type . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Class"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Class . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ClassList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ClassList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Context"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Context . ((tail . dropWhile (/= ':'))) }
-          ("$"  "DClass"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DClass . ((tail . dropWhile (/= ':'))) }
-          ("$"  "DClassList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DClassList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Deriving"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Deriving . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptDeriving"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptDeriving . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Vars"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Vars . ((tail . dropWhile (/= ':'))) }
-          ("$"  "FieldDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FieldDecl . ((tail . dropWhile (/= ':'))) }
-          ("$"  "FieldDeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FieldDeclList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Constr"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Constr . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Constrs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Constrs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "GdRhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GdRhs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ExpI"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExpI . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Exp"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Exp . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptExpTypeSignature"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptExpTypeSignature . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Gd"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Gd . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptGdRhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptGdRhs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Rhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Rhs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Decls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Decls . ((tail . dropWhile (/= ':'))) }
-          ("$"  "DeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DeclList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptWhere"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptWhere . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Pat"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Pat . ((tail . dropWhile (/= ':'))) }
-          ("$"  "FunLhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FunLhs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Fixity"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Fixity . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Ops"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Ops . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptInteger"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptInteger . ((tail . dropWhile (/= ':'))) }
-          ("$"  "GenDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GenDecl . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptContext"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptContext . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Decl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Decl . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TopDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TopDecl . ((tail . dropWhile (/= ':'))) }
-          ("$"  "TopDecls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TopDecls . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ImpDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImpDecl . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptImpSpec"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptImpSpec . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptQualifiedAs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptQualifiedAs . ((tail . dropWhile (/= ':'))) }
-          ("$"  "OptQualified"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptQualified . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Import"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Import . ((tail . dropWhile (/= ':'))) }
-          ("$"  "QVarList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVarList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "CNameList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_CNameList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "CName"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_CName . ((tail . dropWhile (/= ':'))) }
-          ("$"  "QTyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QTyCon . ((tail . dropWhile (/= ':'))) }
-          ("$"  "QTyCls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QTyCls . ((tail . dropWhile (/= ':'))) }
-          ("$"  "QVar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVar . ((tail . dropWhile (/= ':'))) }
-          ("$"  "QVarId"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVarId . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ModIdList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ModIdList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Con"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Con . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Var"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Var . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ImportList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImportList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ImpDeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImpDeclList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Body"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Body . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Export"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Export . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ExportsList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExportsList . ((tail . dropWhile (/= ':'))) }
-          ("$"  "ExportsOpt"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExportsOpt . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Module"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Module . ((tail . dropWhile (/= ':'))) }
-          ("$"  "Haskell"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Haskell . ((tail . dropWhile (/= ':'))) }
-          . { rtkError }
+tokens :- <0> "tok_AType_dummy_111" { simple Tk__tok_AType_dummy_111 }
+          <0> "tok_ATypeList_dummy_110" { simple Tk__tok_ATypeList_dummy_110 }
+          <0> "tok_BType_dummy_109" { simple Tk__tok_BType_dummy_109 }
+          <0> "tok_Body_dummy_108" { simple Tk__tok_Body_dummy_108 }
+          <0> "tok_CName_dummy_107" { simple Tk__tok_CName_dummy_107 }
+          <0> "tok_CNameList_dummy_106" { simple Tk__tok_CNameList_dummy_106 }
+          <0> "tok_Class_dummy_105" { simple Tk__tok_Class_dummy_105 }
+          <0> "tok_ClassList_dummy_104" { simple Tk__tok_ClassList_dummy_104 }
+          <0> "tok_Con_dummy_103" { simple Tk__tok_Con_dummy_103 }
+          <0> "tok_Constr_dummy_102" { simple Tk__tok_Constr_dummy_102 }
+          <0> "tok_Constrs_dummy_101" { simple Tk__tok_Constrs_dummy_101 }
+          <0> "tok_Context_dummy_100" { simple Tk__tok_Context_dummy_100 }
+          <0> "tok_DClass_dummy_99" { simple Tk__tok_DClass_dummy_99 }
+          <0> "tok_DClassList_dummy_98" { simple Tk__tok_DClassList_dummy_98 }
+          <0> "tok_Decl_dummy_97" { simple Tk__tok_Decl_dummy_97 }
+          <0> "tok_DeclList_dummy_96" { simple Tk__tok_DeclList_dummy_96 }
+          <0> "tok_Decls_dummy_95" { simple Tk__tok_Decls_dummy_95 }
+          <0> "tok_Deriving_dummy_94" { simple Tk__tok_Deriving_dummy_94 }
+          <0> "tok_Exp_dummy_93" { simple Tk__tok_Exp_dummy_93 }
+          <0> "tok_ExpI_dummy_92" { simple Tk__tok_ExpI_dummy_92 }
+          <0> "tok_Export_dummy_91" { simple Tk__tok_Export_dummy_91 }
+          <0> "tok_ExportsList_dummy_90" { simple Tk__tok_ExportsList_dummy_90 }
+          <0> "tok_ExportsOpt_dummy_89" { simple Tk__tok_ExportsOpt_dummy_89 }
+          <0> "tok_FieldDecl_dummy_88" { simple Tk__tok_FieldDecl_dummy_88 }
+          <0> "tok_FieldDeclList_dummy_87" { simple Tk__tok_FieldDeclList_dummy_87 }
+          <0> "tok_Fixity_dummy_86" { simple Tk__tok_Fixity_dummy_86 }
+          <0> "tok_FunLhs_dummy_85" { simple Tk__tok_FunLhs_dummy_85 }
+          <0> "tok_GTyCon_dummy_84" { simple Tk__tok_GTyCon_dummy_84 }
+          <0> "tok_Gd_dummy_83" { simple Tk__tok_Gd_dummy_83 }
+          <0> "tok_GdRhs_dummy_82" { simple Tk__tok_GdRhs_dummy_82 }
+          <0> "tok_GenDecl_dummy_81" { simple Tk__tok_GenDecl_dummy_81 }
+          <0> "tok_Haskell_dummy_112" { simple Tk__tok_Haskell_dummy_112 }
+          <0> "tok_ImpDecl_dummy_80" { simple Tk__tok_ImpDecl_dummy_80 }
+          <0> "tok_ImpDeclList_dummy_79" { simple Tk__tok_ImpDeclList_dummy_79 }
+          <0> "tok_Import_dummy_78" { simple Tk__tok_Import_dummy_78 }
+          <0> "tok_ImportList_dummy_77" { simple Tk__tok_ImportList_dummy_77 }
+          <0> "tok_ModId_dummy_76" { simple Tk__tok_ModId_dummy_76 }
+          <0> "tok_ModIdList_dummy_75" { simple Tk__tok_ModIdList_dummy_75 }
+          <0> "tok_Module_dummy_74" { simple Tk__tok_Module_dummy_74 }
+          <0> "tok_Op_dummy_73" { simple Tk__tok_Op_dummy_73 }
+          <0> "tok_Ops_dummy_72" { simple Tk__tok_Ops_dummy_72 }
+          <0> "tok_OptContext_dummy_71" { simple Tk__tok_OptContext_dummy_71 }
+          <0> "tok_OptDeriving_dummy_70" { simple Tk__tok_OptDeriving_dummy_70 }
+          <0> "tok_OptExpTypeSignature_dummy_69" { simple Tk__tok_OptExpTypeSignature_dummy_69 }
+          <0> "tok_OptGdRhs_dummy_68" { simple Tk__tok_OptGdRhs_dummy_68 }
+          <0> "tok_OptImpSpec_dummy_67" { simple Tk__tok_OptImpSpec_dummy_67 }
+          <0> "tok_OptInteger_dummy_66" { simple Tk__tok_OptInteger_dummy_66 }
+          <0> "tok_OptQualified_dummy_65" { simple Tk__tok_OptQualified_dummy_65 }
+          <0> "tok_OptQualifiedAs_dummy_64" { simple Tk__tok_OptQualifiedAs_dummy_64 }
+          <0> "tok_OptWhere_dummy_63" { simple Tk__tok_OptWhere_dummy_63 }
+          <0> "tok_Pat_dummy_62" { simple Tk__tok_Pat_dummy_62 }
+          <0> "tok_QOp_dummy_61" { simple Tk__tok_QOp_dummy_61 }
+          <0> "tok_QTyCls_dummy_60" { simple Tk__tok_QTyCls_dummy_60 }
+          <0> "tok_QTyCon_dummy_59" { simple Tk__tok_QTyCon_dummy_59 }
+          <0> "tok_QVar_dummy_58" { simple Tk__tok_QVar_dummy_58 }
+          <0> "tok_QVarId_dummy_57" { simple Tk__tok_QVarId_dummy_57 }
+          <0> "tok_QVarList_dummy_56" { simple Tk__tok_QVarList_dummy_56 }
+          <0> "tok_Rhs_dummy_55" { simple Tk__tok_Rhs_dummy_55 }
+          <0> "tok_SimpleType_dummy_54" { simple Tk__tok_SimpleType_dummy_54 }
+          <0> "tok_TopDecl_dummy_53" { simple Tk__tok_TopDecl_dummy_53 }
+          <0> "tok_TopDecls_dummy_52" { simple Tk__tok_TopDecls_dummy_52 }
+          <0> "tok_TyCls_dummy_51" { simple Tk__tok_TyCls_dummy_51 }
+          <0> "tok_TyCon_dummy_50" { simple Tk__tok_TyCon_dummy_50 }
+          <0> "tok_TyVar_dummy_49" { simple Tk__tok_TyVar_dummy_49 }
+          <0> "tok_TyVars_dummy_48" { simple Tk__tok_TyVars_dummy_48 }
+          <0> "tok_Type_dummy_47" { simple Tk__tok_Type_dummy_47 }
+          <0> "tok_TypeList_dummy_46" { simple Tk__tok_TypeList_dummy_46 }
+          <0> "tok_Var_dummy_45" { simple Tk__tok_Var_dummy_45 }
+          <0> "tok_Vars_dummy_44" { simple Tk__tok_Vars_dummy_44 }
+          <0> "}" { simple Tk__tok__symbol__8 }
+          <0> "|" { simple Tk__tok__pipe__21 }
+          <0> "{" { simple Tk__tok__symbol__6 }
+          <0> "where" { simple Tk__tok_where_1 }
+          <0> "type" { simple Tk__tok_type_13 }
+          <0> "qualified" { simple Tk__tok_qualified_10 }
+          <0> "module" { simple Tk__tok_module_0 }
+          <0> "infixr" { simple Tk__tok_infixr_19 }
+          <0> "infixl" { simple Tk__tok_infixl_18 }
+          <0> "infix" { simple Tk__tok_infix_20 }
+          <0> "import" { simple Tk__tok_import_12 }
+          <0> "deriving" { simple Tk__tok_deriving_23 }
+          <0> "data" { simple Tk__tok_data_15 }
+          <0> "as" { simple Tk__tok_as_11 }
+          <0> "]" { simple Tk__tok__sq_bkt_r__26 }
+          <0> "[" { simple Tk__tok__sq_bkt_l__25 }
+          <0> "=>" { simple Tk__tok__eql__symbol__16 }
+          <0> "=" { simple Tk__tok__eql__14 }
+          <0> ";" { simple Tk__tok__semi__7 }
+          <0> "::" { simple Tk__tok__colon__colon__17 }
+          <0> ".." { simple Tk__tok__dot__dot__5 }
+          <0> "." { simple Tk__tok__dot__9 }
+          <0> "->" { simple Tk__tok__minus__symbol__24 }
+          <0> "," { simple Tk__tok__coma__3 }
+          <0> ")" { simple Tk__tok__rparen__4 }
+          <0> "(" { simple Tk__tok__lparen__2 }
+          <0> "!" { simple Tk__tok__exclamation__22 }
+          <0> ("$("  ([^\)]| [\n])*  ")") { simple1 $  Tk__th . (id) }
+          <0> "{-" { rtkOpenComment rtkNested_ncomment }
+          <rtkNested_ncomment> "{-" { rtkOpenComment rtkNested_ncomment }
+          <rtkNested_ncomment> "-}" { rtkCloseComment }
+          <rtkNested_ncomment> (. | [\n]) ;
+          <0> ("--"  .*) ;
+          <0> ([\ \t\n\r\f\v]+) ;
+          <0> ([0-9]+| ("0o"| "0O")  [0-7]+| ("0x"| "0X")  [0-9A-Fa-f]+) { simple1 $  Tk__integer . (id) }
+          <0> ("$"  "QOp"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QOp . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Op"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Op . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TyCls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCls . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ModId"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ModId . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyCon . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TyVar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVar . ((tail . dropWhile (/= ':'))) }
+          <0> ([a-z_]  [a-zA-Z_0-9]*) { simple1 $  Tk__varid . (id) }
+          <0> ([A-Z]  [a-zA-Z_0-9]*) { simple1 $  Tk__conid . (id) }
+          <0> ("$"  "TyVars"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TyVars . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "SimpleType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_SimpleType . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TypeList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TypeList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "GTyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GTyCon . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "AType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_AType . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ATypeList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ATypeList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "BType"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_BType . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Type"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Type . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Class"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Class . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ClassList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ClassList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Context"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Context . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "DClass"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DClass . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "DClassList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DClassList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Deriving"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Deriving . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptDeriving"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptDeriving . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Vars"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Vars . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "FieldDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FieldDecl . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "FieldDeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FieldDeclList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Constr"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Constr . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Constrs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Constrs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "GdRhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GdRhs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ExpI"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExpI . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Exp"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Exp . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptExpTypeSignature"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptExpTypeSignature . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Gd"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Gd . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptGdRhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptGdRhs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Rhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Rhs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Decls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Decls . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "DeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_DeclList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptWhere"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptWhere . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Pat"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Pat . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "FunLhs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_FunLhs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Fixity"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Fixity . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Ops"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Ops . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptInteger"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptInteger . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "GenDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_GenDecl . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptContext"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptContext . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Decl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Decl . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TopDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TopDecl . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "TopDecls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_TopDecls . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ImpDecl"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImpDecl . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptImpSpec"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptImpSpec . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptQualifiedAs"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptQualifiedAs . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "OptQualified"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_OptQualified . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Import"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Import . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "QVarList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVarList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "CNameList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_CNameList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "CName"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_CName . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "QTyCon"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QTyCon . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "QTyCls"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QTyCls . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "QVar"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVar . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "QVarId"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_QVarId . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ModIdList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ModIdList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Con"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Con . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Var"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Var . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ImportList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImportList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ImpDeclList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ImpDeclList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Body"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Body . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Export"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Export . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ExportsList"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExportsList . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "ExportsOpt"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_ExportsOpt . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Module"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Module . ((tail . dropWhile (/= ':'))) }
+          <0> ("$"  "Haskell"  ":"  [a-zA-Z_]  [A-Za-z0-9_]*) { simple1 $  Tk__qq_Haskell . ((tail . dropWhile (/= ':'))) }
+          <0> . { rtkError }
 
 {
 data Token = EndOfFile |
@@ -282,8 +285,6 @@ data Token = EndOfFile |
              Tk__tok__lparen__2 |
              Tk__tok__exclamation__22 |
              Tk__th String |
-             Tk__ncomment String |
-             Tk__whitespace String |
              Tk__integer String |
              Tk__qq_QOp String |
              Tk__qq_Op String |
@@ -358,6 +359,34 @@ data Token = EndOfFile |
              Tk__qq_Haskell String
              deriving (Show)
 
+data AlexUserState = RtkOutside | RtkInside !AlexPosn !Int
+
+alexInitUserState = RtkOutside
+
+rtkOpenComment code input@(pos, _, _, _) len = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> alexSetUserState (RtkInside pos 1)
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth + 1))
+  alexSetStartCode code
+  skip input len
+
+rtkCloseComment input len = do
+  state <- alexGetUserState
+  case state of
+    RtkInside _ 1 -> alexSetUserState RtkOutside >> alexSetStartCode 0
+    RtkInside start depth -> alexSetUserState (RtkInside start (depth - 1))
+    RtkOutside -> alexError "unexpected comment terminator"
+  skip input len
+
+rtkCheckCommentEnd = do
+  state <- alexGetUserState
+  case state of
+    RtkOutside -> return ()
+    RtkInside (AlexPn _ l c) _ ->
+      alexError (show l ++ ":" ++ show c ++ ":lexical error: unterminated nested comment")
+
+
 -- AlexPosn is defined by the alex wrapper, so the Data instance (required by
 -- the parser's RtkPos position type) can only be attached via standalone
 -- deriving - the same solution as the hand-written Lexer.x
@@ -368,6 +397,7 @@ data PosToken = PosToken { ptPos :: AlexPosn, ptToken :: Token }
                 deriving (Show)
 
 alexEOF = do
+  rtkCheckCommentEnd
   (pos, _, _, _) <- alexGetInput
   return $ PosToken pos EndOfFile
 

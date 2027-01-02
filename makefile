@@ -184,9 +184,10 @@ $(eval $(call make-test-rule,haskell,Haskell,Normalize.hs))
 $(eval $(call make-test-rule,p,P,expr.p))
 
 .PHONY: test-haskell-tokens
-test-haskell-tokens: build test-out/HaskellLexer.hs
+test-haskell-tokens: build test-out/HaskellLexer.hs test-out/HaskellParser.y test-out/HaskellQQ.hs
 	$(MKDIR_P) test-out/haskell-tokens
-	cabal exec -- ghc --make -i -itest-out -outputdir test-out/haskell-tokens test/haskell/Tokens.hs -o test-out/haskell-tokens/check
+	cabal exec happy -- test-out/HaskellParser.y --ghc -o test-out/haskell-tokens/HaskellParser.hs
+	cabal exec -- ghc --make -i -itest-out/haskell-tokens -itest-out -outputdir test-out/haskell-tokens test/haskell/Tokens.hs -o test-out/haskell-tokens/check
 	test-out/haskell-tokens/check
 
 

@@ -156,8 +156,7 @@ integer = [0-9]+
     | ('0o' | '0O') [0-7]+
     | ('0x' | '0X') [0-9A-Fa-f]+ ;
 
-whitespace = [ \t\n] ;
-
-Ignore: comment = '--' .* [\n] ;
-ncomment = '{-' (.|[\n])* '-}' ;
+Ignore: whitespace = [ \t\n\r\f\v]+ ;
+Ignore: comment = '--' .* ;
+Ignore.nested: ncomment = '{-' '-}' ;
 th = '$(' ([^\)]|[\n])* ')' ;
