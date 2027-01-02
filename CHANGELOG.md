@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- Both front ends stop after scanning for `--debug-stage lex` and show
+  positioned identifier matches for `--debug-rule`. Use `--debug-stage parse`
+  to check syntax too (#253).
 - Block printers now indent lists of wrapped statements or declarations,
   including nested C blocks and `if`/`else` bodies (#224).
 - RTK escapes literal `+`, `<` and `?` inside Alex character classes.

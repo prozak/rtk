@@ -35,9 +35,9 @@ rtk --use-handwritten test-grammars/grammar.pg test-out  # reference
 
 **Notes:** lexical and parse errors carry a structured `FILE:LINE:COL:`
 prefix under both front ends (parse-error *wording* differs slightly: the
-generated parser renders tokens generically). In default mode there is no
-token post-processing stage, so `--debug-tokens` shows the raw generated
-token stream and `--debug-stage lex` stops after the combined front end.
+generated parser renders tokens generically). Both front ends scan once and share the
+result with token output, rule tracing and parsing. `--debug-tokens`
+shows the raw tokens in the selected lexer's own representation.
 
 ## Pipeline Stage Inspection Options
 
@@ -336,9 +336,9 @@ If the rule is missing at some stage, the trace says so and lists up to
 five case-insensitive near matches present at that stage (normalization
 renames things — `Rule_N`, `ListElem_*`, `tok_*`). A rule that matches at
 no stage at all fails the run with exit code 1, so typos are caught in
-scripts. Composes with `--debug-stage` (stop early) and with
-`--use-generated` (the token stage is internal to the generated front end,
-so it is reduced to a note and the trace starts after parsing).
+scripts. Both front ends trace the line and column of each matching
+identifier. Use `--debug-stage lex` to see those positions even when the
+grammar has a syntax error.
 
 **Example:**
 ```bash
@@ -435,6 +435,10 @@ SyntaxRuleGroup
 Stop after a specific stage and dump state.
 
 **Stages:** `lex`, `parse`, `string-norm`, `clause-norm`, `fill-names`, `gen`
+
+With either front end, `--debug-stage lex` scans through EOF and exits
+before parsing or writing generated files. Lexical errors still exit 1.
+Use `--debug-stage parse` to check grammar syntax as well.
 
 **Example:**
 ```bash

@@ -38,6 +38,8 @@
 module Frontend
     ( -- * Parsing entry points (the generated front end)
       parseWithGenerated
+    , lexGenerated
+    , parseGeneratedTokens
     , scanTokensGenerated
       -- * Token-level cleanup shared by both front ends
     , cleanGrammarTokens
@@ -66,6 +68,7 @@ module Frontend
     , namePos
     ) where
 
+import Data.Bifunctor (first)
 import Data.Generics (everywhere, extT, mkT)
 import Data.List (intercalate)
 
@@ -83,20 +86,21 @@ import TokenProcessing (unBackQuote)
 -- render with the same GNU-style @FILE:LINE:COL:@ prefix as the hand-written
 -- front end's.
 parseWithGenerated :: String -> Either Diagnostic GP.Grammar
-parseWithGenerated src =
-    case GL.scanTokens src >>= GP.parseGrammar of
-        Left msg -> Left (diagnosticFromPositioned msg)
-        Right g  -> Right (cleanGrammarTokens g)
+parseWithGenerated src = lexGenerated src >>= parseGeneratedTokens
+
+-- | Expose the token boundary so the CLI can stop or trace before parsing.
+lexGenerated :: String -> Either Diagnostic [GL.PosToken]
+lexGenerated = first diagnosticFromPositioned . GL.scanTokens
+
+parseGeneratedTokens :: [GL.PosToken] -> Either Diagnostic GP.Grammar
+parseGeneratedTokens = fmap cleanGrammarTokens . first diagnosticFromPositioned . GP.parseGrammar
 
 -- | The generated lexer's token stream, rendered one token per line for
 -- @--debug-tokens@. Token text is the raw match ('cleanGrammarTokens' runs
 -- on the AST after parsing), so this is the stream exactly as the parser
 -- consumes it.
 scanTokensGenerated :: String -> Either Diagnostic [String]
-scanTokensGenerated src =
-    case GL.scanTokens src of
-        Left msg   -> Left (diagnosticFromPositioned msg)
-        Right toks -> Right (map show toks)
+scanTokensGenerated = fmap (map show) . lexGenerated
 
 -- | Strip literal delimiters and process escapes on every token-text leaf of
 -- a parsed grammar: quotes around string literals, brackets around regex
