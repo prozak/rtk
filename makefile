@@ -23,7 +23,7 @@ help:
 	@echo "Use 'test' target to run the cabal test suites (unit + golden)"
 	@echo "Use 'test-grammar-rewrite' to watch RTK repair its own grammar"
 	@echo "Use 'test-layout' to check offside parsing and custom token filters"
-	@echo "Use 'test-haskell-tokens' to check Haskell token kinds"
+	@echo "Use 'test-haskell-qq' to check Haskell tokens and list declarations"
 	@echo "Use 'accept-golden' target to refresh golden snapshots after generator changes"
 	@echo "Use 'test-lex-java' target to check exact Java token streams against goldens"
 	@echo "Use 'accept-lex-java' target to refresh the Java token goldens after a lexer change"
@@ -183,13 +183,20 @@ $(eval $(call make-test-rule,sandbox,Sandbox,test-grammars/test.sandbox))
 $(eval $(call make-test-rule,haskell,Haskell,Normalize.hs))
 $(eval $(call make-test-rule,p,P,expr.p))
 
-.PHONY: test-haskell-tokens
-test-haskell-tokens: build test-out/HaskellLexer.hs test-out/HaskellParser.y test-out/HaskellQQ.hs
-	$(MKDIR_P) test-out/haskell-tokens
-	cabal exec happy -- test-out/HaskellParser.y --ghc -o test-out/haskell-tokens/HaskellParser.hs
-	cabal exec -- ghc --make -i -itest-out/haskell-tokens -itest-out -outputdir test-out/haskell-tokens test/haskell/Tokens.hs -o test-out/haskell-tokens/check
-	test-out/haskell-tokens/check
+.PHONY: test-haskell-qq test-haskell-tokens
+test-haskell-tokens: test-haskell-qq
 
+HS_QQ_OUT := test-out/haskell-qq
+HS_PARSERS := $(wildcard test/golden/*/*Parser.y)
+test-haskell-qq: build | test-out
+	$(MKDIR_P) $(HS_QQ_OUT)
+	$(RTK_EXEC) --generate-pp --pp-layout=block test-grammars/haskell.pg $(HS_QQ_OUT)
+	cabal exec alex -- -g $(HS_QQ_OUT)/HaskellLexer.x -o $(HS_QQ_OUT)/HaskellLexer.hs
+	cabal exec happy -- $(HS_QQ_OUT)/HaskellParser.y --ghc -o $(HS_QQ_OUT)/HaskellParser.hs
+	cabal exec -- ghc --make -package rtk -i -i$(HS_QQ_OUT) -itest/haskell -outputdir $(HS_QQ_OUT) \
+		HaskellSource.hs test/haskell/Declarations.hs -o $(HS_QQ_OUT)/check
+	$(HS_QQ_OUT)/check $(HS_QQ_OUT) $(HS_PARSERS)
+	cabal exec -- ghc -fno-code -i $(addprefix $(HS_QQ_OUT)/,$(notdir $(HS_PARSERS:.y=Aliases.hs)))
 
 # Additional Java tests using the Java grammar (java.pg) - all share java-main runner
 $(eval $(call make-shared-test-rule,java-minimal,java,Java,test-grammars/java/test-minimal.java))

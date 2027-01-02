@@ -1,5 +1,5 @@
 {-# LANGUAGE QuasiQuotes #-}
-module Main where
+module Tokens (checkTokens) where
 
 import Control.Monad (forM_, unless)
 import HaskellLexer (AlexPosn(..), PosToken(..), Token(..), scanTokens)
@@ -8,8 +8,8 @@ import System.Exit (die)
 
 -- Check constructors as well as spelling. In particular, a hex digit is
 -- also a perfectly good one-letter identifier outside an integer literal.
-main :: IO ()
-main = do
+checkTokens :: IO ()
+checkTokens = do
     forM_ ["RuleList", "Rule_12", "Foo", "A", "FACE"] $ \s ->
         expect s [Tk__conid s]
     forM_ ["abc", "_currentRule", "fooBar", "deadBEEF"] $ \s ->

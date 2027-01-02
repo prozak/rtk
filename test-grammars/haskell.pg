@@ -141,7 +141,7 @@ conid = [A-Z] [a-zA-Z_0-9]* ;
 varid = [a-z_] [a-zA-Z_0-9]* ;
 TyVar = varid ;
 
-TyCon = conid ;
+TyCon = TypeName: conid ;
 ModId = conid ;
 TyCls = conid ;
 Op = varid | conid ;
