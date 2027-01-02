@@ -1,22 +1,21 @@
 # Generate Haskell declarations with RTK's own quasiquoters
 
-Start by using `HaskellQQ` and `HaskellPP` to emit list type synonyms in
-[GenAST.genType](../GenAST.hs). RTK will use the new code when it
-regenerates its own parser. Each migration should make a generator easier
-to read or catch mistakes earlier, while preserving the behavior of the
-generated code.
+[GenAST.genListType](../GenAST.hs) uses `HaskellQQ` and `HaskellPP` to emit
+list type synonyms. RTK exercises this path when it regenerates both its
+grammar parser and the Haskell parser. Each migration should make a
+generator easier to read or catch mistakes earlier, while preserving
+the behavior of generated code.
 
 [Parsing Normalize.hs (#30)](https://github.com/prozak/rtk/issues/30) is a
 later milestone for the same [Haskell grammar](../test-grammars/haskell.pg).
-We can ship the first generator change well before we can read an entire
-Haskell module.
+The list generator needs only the grammar for one declaration.
 
 ## The first declaration
 
 [GrammarParser.y](../test/golden/grammar/GrammarParser.y) contains
-`type RuleList = [Rule]`. The grammar already gives us a quoter for a
-single top-level declaration. Keep type lookup and diagnostics in GenAST.
-Pass the resolved names as Haskell syntax nodes.
+`type RuleList = [Rule]`. GenAST looks up the element rule's Haskell type
+and checks both names before passing syntax nodes to
+[HaskellSource.listAlias](../HaskellSource.hs).
 
 ```haskell
 {-# LANGUAGE QuasiQuotes #-}
@@ -51,13 +50,19 @@ the complete generated parsers with their actual types.
 
 ## First five PRs
 
-| PR | Change | Evidence needed to merge |
+| PR | Change | Verification |
 |---|---|---|
 | [#338](https://github.com/prozak/rtk/pull/338) | [Separate identifiers and numeric tokens (#209)](https://github.com/prozak/rtk/issues/209) | Check `RuleList`, `Rule_12`, `Foo`, `A`, `abc`, `_currentRule`, `42` and `0xFF` by token kind. Numeric helper rules must leave ordinary names alone. |
 | [#339](https://github.com/prozak/rtk/pull/339) | [Skip whitespace and comments (#210)](https://github.com/prozak/rtk/issues/210) | Use `Ignore.nested` for `{- … -}`. Check two comments with code between them, nesting, a final line comment and positions after comments. Test a spaced declaration with the `topDecl` quoter. |
 | [#340](https://github.com/prozak/rtk/pull/340) | Exercise the declaration from quote to printed source | Splice two independently chosen names, pattern-match them back, print and reparse the result, compare trees and compile the declaration with GHC. Reject an unclosed list type. Establish exact spacing for list aliases before switching the generator. |
-| 4 | Bootstrap Haskell generation | Compile the checked-in Haskell lexer, parser, quoter and printer in a private Cabal library. Rebuild RTK from a clean checkout and have it reproduce the four inputs byte for byte. Measure the clean build cost. |
-| 5 | Use the quote in the list branch of `GenAST.genType` | Exercise normal generation, including `grammar.pg` and `haskell.pg`. Preserve existing error locations and output bytes. Compile the full generated parsers. Remove the replaced list formatting code. |
+| [#342](https://github.com/prozak/rtk/pull/342) | Bootstrap Haskell generation | Compile the checked-in Haskell lexer, parser, quoter and printer in a private Cabal library. Rebuild RTK from a clean checkout and have it reproduce the four inputs byte for byte. Measure the clean build cost. |
+| 5 | Generate list synonyms with `GenAST.genListType` | Exercise normal generation, including `grammar.pg` and `haskell.pg`. Preserve existing error locations and output bytes. Compile the full generated parsers. Remove the replaced list formatting code. |
+
+Source rules, including forward references and synthesized type covers,
+can have a different type name from their rule name. Normalization
+creates list splices only for known rules and extracted groups. A missing
+element rule reaches the usual lookup diagnostic in GenAST. This prevents
+`Values = Nope*;` from introducing a type for an undefined `Nope`.
 
 ### Bootstrap and compatibility
 

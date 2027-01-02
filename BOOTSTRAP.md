@@ -33,7 +33,9 @@ self-hosting compiler, and `make accept-golden` advances it.
 
 RTK also builds a private `generated-haskell` library from
 `test/golden/haskell/`. It supplies the syntax trees, quasiquoters and
-printer used by [HaskellSource](HaskellSource.hs). Both private libraries
+printer used by [HaskellSource](HaskellSource.hs). [GenAST](GenAST.hs)
+uses them to emit list synonyms such as `type RuleList = [Rule]` when
+regenerating the grammar parser itself. Both private libraries
 build directly from the checked-in snapshots with Alex, Happy and GHC.
 A clean build needs no earlier RTK executable. See the
 [Haskell QQ roadmap](docs/haskell-qq-roadmap.md) for the declaration

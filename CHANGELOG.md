@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- RTK generates list type synonyms with its own Haskell quasiquoter and
+  printer. The generated declarations keep their existing spelling.
+  Clean builds now compile a second private library from checked-in files.
+  Generated parsers keep their existing dependencies.
+
 ### Added
 - `Ignore.nested` accepts a pair of literal delimiters for nested block
   comments (#25). RTK's own generated lexer and reference lexer both
@@ -23,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grammar.pg` (#294, #295).
 
 ### Fixed
+- List declarations report invalid type constructor names and unresolved
+  element rules during generation. A list splice could previously hide
+  a missing rule such as `Nope` in `Values = Nope*;`.
+- The Haskell grammar distinguishes constructor identifiers from variables
+  and numbers (#209), and skips whitespace, nested block comments and
+  final line comments (#210).
 - Rule graphs and expansion now distinguish individual syntax rules from
   shared types. Unused-rule checks follow the ordinary parser start and
   exclude quasiquote entry points (#194, #196, #193). `GrammarInfo` now
