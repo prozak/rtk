@@ -4,6 +4,13 @@
 
 set -euo pipefail
 
+if (( BASH_VERSINFO[0] < 4 )); then
+    echo "$0 requires Bash 4 or later (running $BASH_VERSION) for associative arrays." >&2
+    echo 'On macOS with Homebrew, run the following and retry:' >&2
+    echo '  brew install bash && export PATH="$(brew --prefix bash)/bin:$PATH"' >&2
+    exit 1
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'

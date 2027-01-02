@@ -4,6 +4,17 @@ Testing the RTK Java grammar against real-world Java 8 codebases.
 
 ## Quick Start
 
+The corpus runner and failure analyzer both require **Bash 4 or later** for
+associative arrays ([#232](https://github.com/prozak/rtk/issues/232)). If
+`bash --version` reports 3.2 on macOS, select a newer Bash in the terminal
+where you run `make`:
+
+```bash
+brew install bash
+export PATH="$(brew --prefix bash)/bin:$PATH"
+bash --version
+```
+
 ```bash
 # 1. Clone and build RTK
 git clone <repo-url>

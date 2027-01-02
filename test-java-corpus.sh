@@ -4,6 +4,18 @@ set -euo pipefail
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# BASH_VERSINFO is readonly. Simulate Bash 3 in temporary copies so CI
+# can check the early diagnostic without installing a second shell.
+for script in test-java-suite.sh analyze-failures.sh; do
+    sed 's/BASH_VERSINFO\[0\]/3/g' "$script" > "$tmp/$script"
+    if bash "$tmp/$script" > "$tmp/out" 2> "$tmp/err"; then
+        echo "$script accepted Bash 3" >&2
+        exit 1
+    fi
+    grep -q 'Bash 4 or later' "$tmp/err"
+    grep -q 'PATH=' "$tmp/err"
+done
+
 mkdir "$tmp/src"
 unset JAVA_PARSER
 echo 'class A {}' > "$tmp/src/A.java"
